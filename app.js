@@ -257,18 +257,64 @@ async function route() {
     console.error(err);
     page.innerHTML = topbar({ back: { href: '#/', label: 'Today' } }) + `<div class="spacer-top"></div>` + emptyState('Couldn’t load this page', navigator.onLine ? 'Please try again in a moment.' : 'You’re offline and this page hasn’t been saved yet.');
   }
-  view.replaceChildren(page);
-  bindTopbar(page);
-  wireImages(page);
   const y = restore ? scrollMemo[r.key] : 0;
-  scrollTo(0, y);
-  requestAnimationFrame(() => scrollTo(0, y));
+  // shared photo: grid card -> object page, and back again
+  if (r.name === 'piece') { const st = $('.stage img', page); if (st && pendingShared) st.style.viewTransitionName = 'piece-img'; }
+  else if (leavingPiece) {
+    const back = $(`a[href^="#/piece/"][href$="/${leavingPiece}"] img`, page);
+    const old = $('.stage img', view);
+    if (back && old) { back.style.viewTransitionName = 'piece-img'; old.style.viewTransitionName = 'piece-img'; }
+  }
+  const swap = () => {
+    view.replaceChildren(page);
+    bindTopbar(page);
+    wireImages(page);
+    scrollTo(0, y);
+  };
+  const dir = anim === 'tab' ? 'tab' : anim === 'back' ? 'back' : 'fwd';
+  if (document.startViewTransition && !reduceMotion && view.firstChild) {
+    document.documentElement.dataset.dir = dir;
+    document.documentElement.classList.add('vt');
+    const vt = document.startViewTransition(swap);
+    vt.finished.finally(() => {
+      $$('[style*="view-transition-name"]', view).forEach((el) => { el.style.viewTransitionName = ''; });
+      document.documentElement.classList.remove('vt');
+    });
+  } else {
+    swap();
+    requestAnimationFrame(() => scrollTo(0, y));
+  }
+  pendingShared = false;
+  leavingPiece = r.name === 'piece' ? r.args[1] : null;
 }
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let pendingShared = false;
+let leavingPiece = null;
+// tag the tapped photo so it can grow into the object page
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#/piece/"]');
+  if (!a) return;
+  $$('[style*="view-transition-name"]', view).forEach((el) => { el.style.viewTransitionName = ''; });
+  const im = a.querySelector('img');
+  if (im) { im.style.viewTransitionName = 'piece-img'; pendingShared = true; }
+}, true);
 function bindTopbar(page) {
-  const bar = $('.topbar', page);
-  if (!bar) return;
+  const bar = $('.topbar', page) || document.createElement('div');
   const threshold = bar.classList.contains('over') ? Math.max(120, innerHeight * 0.32) : 24;
-  const update = () => bar.classList.toggle('scrolled', scrollY > threshold);
+  const hero = $('.hero .ph img, .cover .ph img, .bx-stage', page);
+  const copy = $('.hero .copy, .cover .copy', page);
+  let ticking = false;
+  const update = () => {
+    bar.classList.toggle('scrolled', scrollY > threshold);
+    if (reduceMotion || ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = Math.max(0, scrollY);
+      if (hero && y < innerHeight) hero.style.translate = `0 ${y * 0.35}px`;
+      if (copy && y < innerHeight) copy.style.opacity = String(Math.max(0, 1 - y / (innerHeight * 0.45)));
+    });
+  };
   update();
   scrollHandler = update;
 }
@@ -316,17 +362,16 @@ async function pageHome(page) {
     <div class="top"><span class="wordmark">Pollack Museum</span><span class="info" data-go="#/about" aria-label="About the museum">${I.info}</span></div>
     <div class="copy">
       <span class="badge">${I.trophy} Guinness World Record</span>
-      <h1>The world’s largest collection of advertising statues</h1>
+      <h1>The world’s <i>largest</i> collection of advertising statues</h1>
       ${heroT ? `<span class="obj"><span>On view today: <b>${esc(heroT.name)}${heroT.year ? `, ${heroT.year}` : ''}</b></span>${I.chev}</span>` : ''}
+      <div class="statline">
+        <div><b>${fmt(M.record)}</b><span>statues</span></div>
+        <div><b>${fmt(brands.length || 220)}</b><span>brands</span></div>
+        <div><b>${distinctMotions || 146}</b><span>Baranger motions</span></div>
+      </div>
     </div>
   </a>
   <div class="pad">
-    <div class="stats">
-      <div class="stat"><b>${fmt(M.record)}</b><span>statues, a world record</span></div>
-      <div class="stat"><b>${fmt(brands.length || 230)}</b><span>brands and characters</span></div>
-      <div class="stat"><b>${distinctMotions || 146}</b><span>Baranger motions</span></div>
-      <div class="stat"><b>50+</b><span>years of collecting</span></div>
-    </div>
 
     ${motions.length ? `<section class="sec">
       <a class="feature press" href="#/baranger">
@@ -862,4 +907,4 @@ if ('serviceWorker' in navigator) {
 route();
 const visits = store.get('map.visits', 0) + 1;
 store.set('map.visits', visits);
-if (visits >= 2) setTimeout(() => showInstallSheet(false), 4000);
+if (visits >= 3) setTimeout(() => showInstallSheet(false), 6000);
