@@ -275,8 +275,12 @@ async function route() {
   if (document.startViewTransition && !reduceMotion && view.firstChild) {
     document.documentElement.dataset.dir = dir;
     document.documentElement.classList.add('vt');
-    const vt = document.startViewTransition(swap);
-    vt.finished.finally(() => {
+    activeVT?.skipTransition();
+    const vt = (activeVT = document.startViewTransition(swap));
+    vt.ready.catch(() => {});
+    vt.updateCallbackDone.catch(() => {});
+    vt.finished.catch(() => {}).finally(() => {
+      if (activeVT === vt) activeVT = null;
       $$('[style*="view-transition-name"]', view).forEach((el) => { el.style.viewTransitionName = ''; });
       document.documentElement.classList.remove('vt');
     });
@@ -288,6 +292,7 @@ async function route() {
   leavingPiece = r.name === 'piece' ? r.args[1] : null;
 }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let activeVT = null;
 let pendingShared = false;
 let leavingPiece = null;
 // tag the tapped photo so it can grow into the object page
