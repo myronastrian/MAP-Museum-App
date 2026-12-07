@@ -101,7 +101,8 @@ self.addEventListener('fetch', (e) => {
       e.respondWith(networkFirst(req, DATA));
       return;
     }
-    e.respondWith(staleWhileRevalidate(req, SHELL, e));
+    // app files: fresh from the network when it answers quickly, so updates show on the next open
+    e.respondWith(networkFirst(req, SHELL, 2500));
     return;
   }
 

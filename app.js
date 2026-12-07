@@ -115,7 +115,7 @@ function parseTitle(raw) {
   if (!/\s/.test(s)) s = s.replace(/[-_]+/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
   let dims = '', year = null;
-  const m = s.match(/\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)(?:\s*[x×]\s*(\d+(?:\.\d+)?))?\s*(?:in\.?|"|inches)?\s*$/i);
+  const m = s.match(/\s*(\d*\.?\d+)\s*[x×]\s*(\d*\.?\d+)(?:\s*[x×]\s*(\d*\.?\d+))?\s*(?:in\.?|"|inches)?\s*$/i);
   if (m && m.index > 0) { dims = [m[1], m[2], m[3]].filter(Boolean).join(' × ') + ' in'; s = s.slice(0, m.index).trim(); }
   const y = s.match(/\b(18[5-9]\d|19\d\d)s?\b/);
   if (y) year = Number(y[1]);
