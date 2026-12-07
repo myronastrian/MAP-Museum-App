@@ -22,6 +22,11 @@ await page.waitForSelector('.large-title');
 await check('#/search?q=coca', '#results');
 await check('#/saved', '.large-title');
 await check('#/story', '.prose');
+await check('#/baranger', '.bx-title');
+await page.waitForTimeout(500);
+const models = Number(await page.textContent('.bx-ringnum b'));
+console.log('Baranger models parsed:', models);
+if (process.env.CI && !(models >= 50)) errors.push(`only ${models} Baranger models parsed`);
 
 const manifest = await (await page.request.get(BASE + 'manifest.webmanifest')).json();
 if (manifest.display !== 'standalone') errors.push('manifest display is not standalone');
