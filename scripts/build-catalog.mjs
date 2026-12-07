@@ -4,6 +4,11 @@ import { writeFile, mkdir } from 'node:fs/promises';
 
 const BASE = process.env.PIWIGO_BASE || 'https://pollackmuseum.com/photos/';
 const OUT = new URL('../data/', import.meta.url);
+const decode = (s) => String(s ?? '').replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+  const k = e.toLowerCase();
+  if (k[0] === '#') return String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1)));
+  return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k];
+});
 const strip = (u) => (u && u.startsWith(BASE) ? u.slice(BASE.length) : u || null);
 
 async function api(method, params = {}) {
@@ -40,7 +45,7 @@ async function albumImages(id) {
       if (cats.length && !cats.includes(id)) continue;
       out.push({
         id: im.id,
-        t: im.name || im.file,
+        t: decode(im.name || im.file).replace(/\s+/g, ' ').trim(),
         w: im.width,
         h: im.height,
         sq: pick(im.derivatives, 'square', 'thumb'),
@@ -72,7 +77,7 @@ const { categories } = await api('pwg.categories.getList', { recursive: 'true', 
 const albums = {};
 for (const c of categories) {
   albums[c.id] = {
-    n: c.name_raw || c.name,
+    n: decode(c.name_raw || c.name),
     p: c.id_uppercat ? Number(c.id_uppercat) : null,
     r: c.global_rank,
     i: Number(c.nb_images) || 0,

@@ -5,6 +5,7 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 ## Features
 
 - **Home**: Guinness World Record hero, a daily pick from the collection (with shuffle), category cards, museum photos and press.
+- **Baranger Motions**: a dedicated section for the museum's Baranger window displays: an animated stage of featured motions, the studio's story, a 1937–1959 timeline, themes, and a collector checklist by model number showing how many of the 167 designs ever made are in the collection.
 - **Collection**: every album from the museum's photo gallery, with A–Z jump bar for long brand lists.
 - **Viewer**: full-screen swipe gallery with pinch and double-tap zoom, swipe down to close, save and share.
 - **Search**: across all album names and piece titles.
@@ -21,7 +22,8 @@ No framework and no build step: plain HTML, CSS and ES modules, so it loads fast
 | --- | --- |
 | `index.html` | App shell, iOS meta tags, icons and splash screens |
 | `app.js` | Router, screens, gallery viewer, offline saving |
-| `content.js` | Museum copy (welcome text, history, press). Edit this to change wording |
+| `content.js` | Museum copy (welcome text, history, press, Baranger story and themes). Edit this to change wording |
+| `baranger.js` | The Baranger Motions section and the parser for titles like `Alice in Wonderland M-111, 1945` |
 | `styles.css` | All styling, light and dark |
 | `sw.js` | Service worker (offline + image cache) |
 | `manifest.webmanifest` | Install metadata |
