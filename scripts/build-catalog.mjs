@@ -83,6 +83,7 @@ for (const c of categories) {
     i: Number(c.nb_images) || 0,
     t: Number(c.total_nb_images) || 0,
     th: strip(c.tn_url),
+    rep: Number(c.representative_picture_id) || null,
     c: [],
   };
 }
@@ -95,14 +96,27 @@ await mkdir(new URL('albums/', OUT), { recursive: true });
 const withImages = Object.keys(albums).map(Number).filter((id) => albums[id].i > 0);
 const search = [];
 let total = 0;
+const bigById = new Map();
+const firstBig = {};
 await pool(withImages, 4, async (id) => {
   const imgs = await albumImages(id);
+  for (const im of imgs) bigById.set(im.id, im.sm || im.xl);
+  if (imgs[0]) firstBig[id] = imgs[0].sm || imgs[0].xl;
   total += imgs.length;
   albums[id].i = imgs.length;
   for (const im of imgs) search.push([im.id, im.t, id, im.sq]);
   await writeFile(new URL(`albums/${id}.json`, OUT), JSON.stringify(imgs));
 });
-for (const a of Object.values(albums)) delete a.r;
+// cover image: the representative photo at a sharp size, else the first photo found below the album
+const coverOf = (id) => {
+  const a = albums[id];
+  if (a.rep && bigById.has(a.rep)) return bigById.get(a.rep);
+  if (firstBig[id]) return firstBig[id];
+  for (const c of a.c) { const v = coverOf(c); if (v) return v; }
+  return null;
+};
+for (const id of Object.keys(albums)) albums[id].cv = coverOf(Number(id));
+for (const a of Object.values(albums)) { delete a.r; delete a.rep; }
 
 await writeFile(
   new URL('tree.json', OUT),

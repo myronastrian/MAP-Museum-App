@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Pollack Advertising Museum</title>
 <meta name="description" content="Explore the Guinness World Record collection of three-dimensional advertising at the Pollack Advertising Museum in Mesa, Arizona.">
-<meta name="theme-color" content="#f6edde" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#16110f" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MAP Museum">
@@ -41,15 +40,13 @@
 <link rel="modulepreload" href="baranger.js">
 </head>
 <body>
-<div class="status-scrim"></div>
 <div id="app">
   <main id="view" aria-live="polite"></main>
   <nav class="tabbar" aria-label="Main">
-    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
-    <a href="#/collection" data-tab="collection"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg><span>Collection</span></a>
+    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 3h7v9H4zm9 0h7v5h-7zM4 14h7v7H4zm9-4h7v11h-7z"/></svg><span>Today</span></a>
+    <a href="#/explore" data-tab="explore"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm4.6 5.4-6.4 2.8-2.8 6.4 6.4-2.8zM12 10.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"/></svg><span>Explore</span></a>
     <a href="#/baranger" data-tab="baranger"><svg viewBox="0 0 24 24"><path d="M7 3h10l4 5.5L12 21 3 8.5zm1.1 2L5.9 8h3.3l1.4-3zm5.3 0 1.4 3h3.3l-2.2-3zm-2.4.4L9.6 8h4.8zM5.8 10l5 6.9L9.2 10zm5.4 0 .8 6.5.8-6.5zm3.6 0-1.6 6.9 5-6.9z"/></svg><span>Baranger</span></a>
     <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.2 4.5c2 0 3.4 1.1 4.8 2.8 1.4-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 7.1C19.5 16.4 12 21 12 21z"/></svg><span>Saved</span></a>
-    <a href="#/story" data-tab="story"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 8h8v1.8H8zm0 4h8v1.8H8zm0-8h5v1.8H8z"/></svg><span>Story</span></a>
   </nav>
 </div>
 <div id="lightbox" class="lightbox" hidden></div>
