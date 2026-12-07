@@ -1,0 +1,59 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 11 * * *' # daily refresh of the collection catalog (4:17 AM Arizona)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build collection catalog from pollackmuseum.com
+        id: catalog
+        continue-on-error: true
+        run: node scripts/build-catalog.mjs
+
+      - name: Stamp service worker version
+        run: sed -i "s/const VERSION = 'v1'/const VERSION = '${GITHUB_SHA::7}-${{ github.run_number }}'/" sw.js
+
+      - name: Smoke test
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          npx --yes serve -l 8080 . > /dev/null 2>&1 &
+          sleep 3
+          node tests/smoke.mjs
+
+      - name: Remove build-only files
+        run: rm -rf node_modules tests scripts package.json package-lock.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
