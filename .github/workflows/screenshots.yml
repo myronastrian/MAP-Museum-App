@@ -1,0 +1,33 @@
+name: Live screenshots
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Build and deploy']
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Capture
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          OUT=/tmp/shots node tests/screenshots.mjs
+          mkdir -p /tmp/shots/data && curl -s https://myronastrian.github.io/MAP-Museum-App/data/tree.json -o /tmp/shots/data/tree.json && curl -s https://myronastrian.github.io/MAP-Museum-App/data/albums/252.json -o /tmp/shots/data/252.json
+      - name: Publish to screenshots branch
+        run: |
+          cd /tmp/shots
+          git init -q -b screenshots
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Live screenshots ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
