@@ -1,9 +1,15 @@
 /* Pollack Advertising Museum — app shell */
+import { renderBaranger, parseBaranger } from './baranger.js';
 const M = window.MUSEUM;
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const view = $('#view');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const decode = (s) => String(s ?? '').replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+  const k = e.toLowerCase();
+  if (k[0] === '#') return String.fromCodePoint(k[1] === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1)));
+  return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k];
+});
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -75,14 +81,14 @@ async function loadTree() {
 async function loadAlbum(id) {
   if (albumCache.has(id)) return albumCache.get(id);
   const imgs = await getJSON(`data/albums/${id}.json`);
-  imgs.forEach((im) => (im.a = id));
+  imgs.forEach((im) => { im.a = id; im.t = decode(im.t); });
   albumCache.set(id, imgs);
   return imgs;
 }
 async function loadSearch() {
   if (searchIndex) return searchIndex;
   const raw = await getJSON('data/search.json');
-  searchIndex = raw.map(([id, t, a, sq]) => ({ id, t, a, sq, k: norm(t) }));
+  searchIndex = raw.map(([id, t, a, sq]) => { t = decode(t); return { id, t, a, sq, k: norm(t) }; });
   return searchIndex;
 }
 const src = (p) => (!p ? '' : /^https?:/.test(p) ? p : (tree?.base || FALLBACK_TREE.base) + p);
@@ -97,7 +103,9 @@ function prettyName(n) {
   return s.replace(/\s+/g, ' ').trim();
 }
 function parseTitle(raw) {
-  let s = prettyName(raw).replace(/\.(jpe?g|png|gif)$/i, '');
+  const b = /\bM[\s-]*\d/.test(raw || '') ? parseBaranger(decode(raw)) : null;
+  if (b && (b.year || b.model)) return { name: b.name, dims: '', model: b.model, year: b.year, part: b.part };
+  let s = prettyName(decode(raw)).replace(/\.(jpe?g|png|gif)$/i, '');
   const m = s.match(/\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)(?:\s*[x×]\s*(\d+(?:\.\d+)?))?\s*(?:in\.?|"|inches)?\s*$/i);
   let dims = '';
   if (m && m.index > 0) {
@@ -186,7 +194,7 @@ let scrollHandler = null;
 addEventListener('scroll', () => scrollHandler && scrollHandler(), { passive: true });
 
 /* ---------- Router ---------- */
-const TAB_OF = { home: 'home', collection: 'collection', album: 'collection', search: 'search', saved: 'saved', story: 'story' };
+const TAB_OF = { home: 'home', collection: 'collection', album: 'collection', search: 'collection', baranger: 'baranger', saved: 'saved', story: 'story' };
 let current = { key: null, depth: 0 };
 const scrollMemo = {};
 
@@ -198,6 +206,7 @@ function parseHash() {
 }
 function depthOf(r) {
   if (r.name === 'album' && tree?.albums[r.arg]) return albumPath(Number(r.arg)).length;
+  if (r.name === 'search') return 1;
   return 0;
 }
 
@@ -214,12 +223,14 @@ async function route() {
   popped = false;
   current = { key: r.key, depth, name: r.name };
 
+  document.body.dataset.page = r.name;
+  document.body.dataset.page = r.name;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === TAB_OF[r.name]));
   scrollHandler = null;
   const page = document.createElement('div');
-  page.className = `page ${anim}`;
+  page.className = `page ${anim} ${r.name}`;
   try {
-    const fn = { home: pageHome, collection: pageCollection, album: pageAlbum, search: pageSearch, saved: pageSaved, story: pageStory }[r.name] || pageHome;
+    const fn = { home: pageHome, collection: pageCollection, album: pageAlbum, search: pageSearch, baranger: pageBaranger, saved: pageSaved, story: pageStory }[r.name] || pageHome;
     await fn(page, r);
   } catch (err) {
     console.error(err);
@@ -275,6 +286,18 @@ async function pageHome(page) {
   </section>
   <div class="wrap">
     <section class="section">
+      <a class="bx-feature pressable" href="#/baranger">
+        <div class="bx-feature-art" id="bxArt"></div>
+        <div class="bx-feature-txt">
+          <div class="bx-eyebrow">A very special collection</div>
+          <div class="bx-feature-title">Baranger Motions</div>
+          <div class="bx-feature-sub">Animated window displays, 1937–1959. Explore the timeline, themes and checklist.</div>
+          <span class="bx-feature-cta">Step inside ${I.chev}</span>
+        </div>
+      </a>
+    </section>
+
+    <section class="section">
       <div class="section-head"><div><div class="eyebrow">From the shelves</div><h2>Today’s pick</h2></div></div>
       <div class="card pick" id="pick">
         <div class="ph skel"></div>
@@ -298,6 +321,10 @@ async function pageHome(page) {
     </section>
 
     <section class="section">
+      <button class="card fact pressable" id="fact"><div class="eyebrow">Did you know?</div><p></p><span class="fact-more">Tap for another</span></button>
+    </section>
+
+    <section class="section">
       <a class="card story-teaser pressable" href="#/story">
         ${imgTag(museumImg(M.welcome.portrait), M.founder, 'fade')}
         <div><div class="eyebrow">Meet the collector</div><div class="t">${esc(M.founder)}</div><div class="s">How a lifelong habit became a world record.</div></div>
@@ -318,6 +345,18 @@ async function pageHome(page) {
     b.addEventListener('click', () => openLightbox(M.gallery.map((f, i) => ({ id: `g${i}`, t: 'Inside the Pollack Advertising Museum', xl: museumImg(f), sm: museumImg(f), local: true })), Number(b.dataset.i)))
   );
   bindPress(page);
+  const factEl = $('#fact', page);
+  let fi = new Date().getDate() % M.facts.length;
+  const showFact = () => { $('p', factEl).textContent = M.facts[fi % M.facts.length]; fi++; };
+  showFact();
+  factEl.addEventListener('click', () => { factEl.classList.remove('flip'); void factEl.offsetWidth; factEl.classList.add('flip'); showFact(); });
+  // Baranger feature art: a fan of three motions
+  const bId = tree.roots.find((id) => /baranger/i.test(tree.albums[id].n));
+  if (bId) loadAlbum(bId).then((imgs) => {
+    const picks = imgs.filter((_, i) => i % Math.max(1, Math.floor(imgs.length / 3)) === 0).slice(0, 3);
+    const art = $('#bxArt', page);
+    if (art) { art.innerHTML = picks.map((im) => imgTag(src(im.sm || im.sq), '', 'fade', true)).join(''); onImgLoad(art); }
+  }).catch(() => {});
   const pick = $('#pick', page);
   const showPick = async (random) => {
     const btn = $('.shuffle', pick);
@@ -381,7 +420,7 @@ function footer() {
 /* ---------- Collection ---------- */
 async function pageCollection(page) {
   const roots = tree.roots.map((id) => ({ id, ...tree.albums[id] }));
-  page.innerHTML = navbar({ title: 'Collection' }) + `
+  page.innerHTML = navbar({ title: 'Collection', right: `<a class="icon-btn" href="#/search" aria-label="Search"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></a>` }) + `
   <div class="wrap">
     <h1 class="large-title">Collection</h1>
     <p class="subtitle">${fmt(tree.total || 7376)} photographs of ${fmt(M.record)} pieces${tree.offline ? ` · <span class="offline-pill">${I.wifi} Limited offline view</span>` : ''}</p>
@@ -504,11 +543,19 @@ function bindJump(page) {
   jump.addEventListener('click', (e) => go(e.clientY));
 }
 
+/* ---------- Baranger ---------- */
+function pageBaranger(page, r) {
+  return renderBaranger(page, r, {
+    tree, loadAlbum, src, esc, fmt, imgTag, navbar, openLightbox, onImgLoad, I, toast,
+    setKey: (k) => { current.key = k; },
+  });
+}
+
 /* ---------- Search ---------- */
 const SUGGESTIONS = ['Coca-Cola', 'Elsie', 'Reddy Kilowatt', 'Big Boy', 'Planters', 'Budweiser', 'RCA Nipper', 'Speedy', 'Michelin', 'Baranger', 'Disney', 'Pepsi'];
 async function pageSearch(page, r) {
   const q0 = r.params.get('q') || '';
-  page.innerHTML = navbar({ title: 'Search' }) + `
+  page.innerHTML = navbar({ title: 'Search', back: { href: '#/collection', label: 'Collection' } }) + `
   <div class="wrap">
     <h1 class="large-title">Search</h1>
     <label class="searchbox"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
@@ -735,16 +782,16 @@ function updateLightbox() {
   const im = lb.items[lb.idx];
   if (!im) return;
   [lb.idx, lb.idx + 1, lb.idx - 1, lb.idx + 2].forEach(loadSlide);
-  const { name, dims } = parseTitle(im.t);
+  const { name, dims, model, year, part } = parseTitle(im.t);
   $('.lb-count', lb.el).textContent = lb.items.length > 1 ? `${lb.idx + 1} of ${fmt(lb.items.length)}` : '';
   $('.lb-title', lb.el).textContent = name;
   let sub = im.sub || '';
   if (!sub && im.a && tree.albums[im.a]) sub = albumPath(im.a).map((a) => prettyName(a.n)).join(' › ');
-  $('.lb-sub', lb.el).textContent = [dims, sub].filter(Boolean).join(' · ');
+  $('.lb-sub', lb.el).textContent = [model && `Baranger ${model}`, year, part, dims, model ? '' : sub].filter(Boolean).join(' · ');
   $('.lb-actions', lb.el).innerHTML = im.local ? `<button class="lb-btn" data-act="share">${I.share} Share</button>` : `
     <button class="lb-btn ${isSaved(im.id) ? 'on' : ''}" data-act="save" aria-label="Save">${I.heart} Save</button>
     <button class="lb-btn" data-act="share">${I.share} Share</button>
-    ${im.a && !location.hash.startsWith(`#/album/${im.a}`) ? `<button class="lb-btn" data-act="album">Album</button>` : ''}`;
+    ${im.a && !location.hash.startsWith(`#/album/${im.a}`) && !location.hash.startsWith('#/baranger') ? `<button class="lb-btn" data-act="album">Album</button>` : ''}`;
 }
 
 function closeLightbox(silent) {
