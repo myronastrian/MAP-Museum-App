@@ -16,12 +16,17 @@ const check = async (hash, selector) => {
 };
 
 await check('', '.hero h1');
-await check('#/collection', '.cats .cat');
-await page.click('.cats .cat >> nth=0');
-await page.waitForSelector('.large-title');
-await check('#/search?q=coca', '#results');
-await check('#/saved', '.large-title');
-await check('#/story', '.prose');
+await check('#/explore', '.colls .coll');
+await page.click('.colls .coll >> nth=1');
+await page.waitForSelector('.cover h1');
+await page.click('.brand >> nth=0');
+await page.waitForSelector('.cover h1');
+await page.click('.wall a >> nth=0');
+await page.waitForSelector('.piece-head h1');
+console.log('ok piece page');
+await check('#/explore?q=coca', '#results');
+await check('#/saved', '.largetitle');
+await check('#/about', '.prose');
 await check('#/baranger', '.bx-title');
 await page.waitForTimeout(500);
 const models = Number(await page.textContent('.bx-ringnum b'));

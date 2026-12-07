@@ -10,9 +10,8 @@ window.MUSEUM = {
     title: 'Welcome',
     portrait: 'michaelpollack.jpg',
     body: [
-      'For more than fifty years, Michael A. Pollack has collected three-dimensional advertising: the store displays, statues, signs and figures that brands once used to catch a shopper’s eye.',
-      'The collection lives in a purpose-built museum inside his company’s offices in Mesa, Arizona. It holds more than 140 animated Baranger window displays and over 7,000 other pieces across roughly 6,000 square feet.',
-      'This app is a virtual tour. Browse the whole collection, save your favorites, and take it with you, even offline.',
+      'For more than fifty years, Michael A. Pollack has collected three-dimensional advertising: the statues, store displays, signs and characters brands once used to stop shoppers in their tracks.',
+      'They fill a purpose-built museum inside his company’s offices in Mesa, Arizona, about 6,000 square feet of mascots, more than 140 animated Baranger window displays and thousands of other pieces.',
     ],
     signoff: 'Michael A. Pollack',
   },
@@ -35,6 +34,15 @@ window.MUSEUM = {
       'The museum is private. It opens for charity fundraisers and, by appointment, for friends, collectors and groups.',
     ],
   },
+
+  timeline: [
+    { when: '50+ years ago', what: 'Michael Pollack begins collecting three-dimensional advertising.' },
+    { when: '1973', what: 'He founds Michael A. Pollack Real Estate Investments.' },
+    { when: '2003', what: 'Scottsdale Magazine features the museum inside his Mesa offices.' },
+    { when: '2005', what: '“The Wildest Office in America” headlines two collector magazines.' },
+    { when: '2009', what: 'Regular public hours end. The museum opens by appointment and for charity events.' },
+    { when: 'Guinness World Record', what: 'Certified as the largest collection of advertising statues: 8,917 pieces.' },
+  ],
 
   gallery: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `museum-detail-${n}.jpg`),
   cutouts: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `cutouts-${n}.png`),

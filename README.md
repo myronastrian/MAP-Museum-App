@@ -4,15 +4,13 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 
 ## Features
 
-- **Home**: Guinness World Record hero, a daily pick from the collection (with shuffle), category cards, museum photos and press.
-- **Baranger Motions**: a dedicated section for the museum's Baranger window displays: an animated stage of featured motions, the studio's story, a 1937–1959 timeline, themes, and a collector checklist by model number showing how many of the 167 designs ever made are in the collection.
-- **Collection**: every album from the museum's photo gallery, with A–Z jump bar for long brand lists.
-- **Viewer**: full-screen swipe gallery with pinch and double-tap zoom, swipe down to close, save and share.
-- **Search**: across all album names and piece titles.
-- **Saved**: heart any piece; save whole albums for offline viewing.
-- **Story**: welcome letter, the world record, museum history, visiting info, press clippings.
-- **Works offline**: service worker caches the app, the catalog and every photo you've viewed.
-- iOS polish: standalone display, safe-area insets, black-translucent status bar, splash screens for current iPhones and iPads, dark mode, large collapsing titles, tab bar.
+- **Today**: a full-screen object of the day, collection stats, Baranger feature, famous brands, slot machines, museum photos, the collector and press clippings.
+- **Explore**: every brand and character in the collection, A to Z with a jump index, plus search across all 7,000+ pieces.
+- **Object pages**: large photo with zoom, brand, model, year and size, save and share, and more from the same brand.
+- **Baranger Motions**: an animated stage, the studio's story, a 1937–1959 timeline, themes, and a checklist showing how many of the 167 designs ever made are in the collection.
+- **Saved**: favorites and albums saved for offline.
+- **About**: welcome letter, the Guinness record, a timeline, visiting info and press.
+- Always-dark "museum after dark" design so the studio photographs glow, iOS-native bars, safe areas, splash screens and icon; works offline.
 
 ## How it works
 
