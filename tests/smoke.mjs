@@ -33,6 +33,22 @@ const models = Number(await page.textContent('.bx-ringnum b'));
 console.log('Baranger models parsed:', models);
 if (process.env.CI && !(models >= 50)) errors.push(`only ${models} Baranger models parsed`);
 
+await page.click('#theater');
+await page.waitForSelector('.feed .fd-slide img');
+console.log('ok Baranger Theater');
+await page.goBack();
+await page.waitForFunction(() => !document.querySelector('.feed'));
+await check('#/play', '.theater-card');
+await page.click('#openWander');
+await page.waitForSelector('.feed.skin-wander .fd-slide');
+console.log('ok Wander');
+await check('#/play/year', '.q-opt');
+await page.click('.q-opt >> nth=0');
+await page.waitForSelector('#nextBtn');
+console.log('ok Guess the Year');
+await check('#/play/brand', '.q-opt');
+console.log('ok Name That Brand');
+
 const manifest = await (await page.request.get(BASE + 'manifest.webmanifest')).json();
 if (manifest.display !== 'standalone') errors.push('manifest display is not standalone');
 const sw = await page.request.get(BASE + 'sw.js');
