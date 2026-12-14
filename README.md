@@ -8,7 +8,11 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 - **Explore**: every brand and character in the collection, A to Z with a jump index, plus search across all 7,000+ pieces.
 - **Object pages**: large photo with zoom, brand, model, year and size, save and share, and more from the same brand.
 - **Baranger Motions**: an animated stage, the studio's story, a 1937–1959 timeline, themes, and a checklist showing how many of the 167 designs ever made are in the collection.
-- **Saved**: favorites and albums saved for offline.
+- **Baranger Theater**: a full-screen velvet theater with marquee lights that plays every motion one after another. Swipe up for the next, tap to pause, double-tap to save. Play any year or theme from the Baranger tab.
+- **Wander**: an endless full-screen stroll through random pieces from the whole collection.
+- **Play**: two ten-round games (Guess the Year for Baranger motions, Name That Brand for the advertising pieces) with personal bests.
+- **Passport**: every piece you open is stamped. See how many pieces, brands and Baranger motions you've discovered and earn badges.
+- **Saved**: favorites, albums saved for offline, and your passport summary.
 - **About**: welcome letter, the Guinness record, a timeline, visiting info and press.
 - Always-dark "museum after dark" design so the studio photographs glow, iOS-native bars, safe areas, splash screens and icon; works offline.
 
@@ -22,6 +26,8 @@ No framework and no build step: plain HTML, CSS and ES modules, so it loads fast
 | `app.js` | Router, screens, gallery viewer, offline saving |
 | `content.js` | Museum copy (welcome text, history, press, Baranger story and themes). Edit this to change wording |
 | `baranger.js` | The Baranger Motions section and the parser for titles like `Alice in Wonderland M-111, 1945` |
+| `feed.js` | Full-screen vertical feeds: the Baranger Theater and Wander |
+| `play.js` | The Play tab: games and the passport |
 | `styles.css` | All styling, light and dark |
 | `sw.js` | Service worker (offline + image cache) |
 | `manifest.webmanifest` | Install metadata |

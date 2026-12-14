@@ -19,6 +19,7 @@ for (const scheme of ['light', 'dark']) {
     ['collection', '#/collection', 0], ['album-baranger', '#/album/252', 0], ['album-am', '#/album/1', 0],
     ['baranger', '#/baranger', 0], ['baranger-2', '#/baranger', 700], ['baranger-themes', '#/baranger?view=themes', 700],
     ['search', '#/search?q=coca', 0], ['story', '#/story', 0],
+    ['play', '#/play', 0], ['play-2', '#/play', 800], ['quiz-year', '#/play/year', 0], ['quiz-brand', '#/play/brand', 0],
   ];
   for (const [name, hash, y] of views) {
     await page.goto(BASE + hash, { waitUntil: 'networkidle' }).catch(() => {});
@@ -38,6 +39,20 @@ for (const scheme of ['light', 'dark']) {
   await page.click('#grid button >> nth=0').catch(() => {});
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/${scheme}-viewer.png` });
+  // the Baranger Theater and Wander feeds
+  for (const [name, hash, sel] of [['theater', '#/baranger', '#theater'], ['wander', '#/play', '#openWander']]) {
+    await page.goto(BASE + hash, { waitUntil: 'networkidle' }).catch(() => {});
+    await page.waitForTimeout(1500);
+    await page.click(sel).catch(() => {});
+    await page.waitForTimeout(3500);
+    await page.screenshot({ path: `${OUT}/${scheme}-${name}.png` });
+  }
+  // answer a quiz round
+  await page.goto(BASE + '#/play/year', { waitUntil: 'networkidle' }).catch(() => {});
+  await page.waitForTimeout(2000);
+  await page.click('.q-opt >> nth=1').catch(() => {});
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${OUT}/${scheme}-quiz-answer.png` });
   report.push(`[${scheme}] failed requests:\n  ` + [...failed].slice(0, 30).join('\n  '));
   await ctx.close();
 }

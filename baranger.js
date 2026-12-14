@@ -15,7 +15,7 @@ export function parseBaranger(raw) {
   };
 }
 
-const themeOf = (name, themes) => {
+export const themeOf = (name, themes) => {
   const k = name.toLowerCase();
   return themes.filter((t) => t.words.some((w) => k.includes(w))).map((t) => t.id);
 };
@@ -53,6 +53,7 @@ export async function renderBaranger(page, r, ctx) {
       <div class="bx-now" id="now">${nowLine(order[0])}</div>
       <h1 class="bx-title">Baranger<br>Motions</h1>
       <p class="bx-tag">${esc(B.tagline)}</p>
+      <div class="bx-cta"><button class="pill" id="theater">${I.play} Enter the theater</button></div>
     </div>
   </section>
   <div class="pad">
@@ -64,6 +65,7 @@ export async function renderBaranger(page, r, ctx) {
         <div><b>None</b> were ever sold. Every one was rented</div>
       </div>
     </div>
+    <a class="bx-mine press" href="#/play"><span class="stamp">${I.check}</span><div class="grow"><b>You’ve seen ${all.filter((p) => ctx.isSeenModel(p.model)).length} of ${distinct || '—'}</b><span>Every motion you open gets stamped in your passport</span></div>${I.chev}</a>
     <p class="bx-intro">${esc(B.intro)}</p>
     <div class="seg" role="tablist">${[['timeline', 'Timeline'], ['themes', 'Themes'], ['checklist', 'Checklist']].map(([k, l]) => `<button role="tab" data-mode="${k}" class="${state.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="bxBrowse"></div>
@@ -101,6 +103,7 @@ export async function renderBaranger(page, r, ctx) {
     }, 5200);
   }
   stage.addEventListener('click', () => { if (order.length) openLightbox(order, hi); });
+  page.querySelector('#theater').addEventListener('click', () => ctx.openTheater());
 
   const browse = page.querySelector('#bxBrowse');
   const card = (p) => `<a class="bx-card press" href="${pieceHref(p)}">${ph(src(p.sm || p.sq), 'studio', p.name)}<div class="cap"><div class="t">${esc(p.name)}</div><div class="s"><em>${esc(p.model)}</em> ${p.year || ''}</div></div></a>`;
@@ -124,7 +127,7 @@ export async function renderBaranger(page, r, ctx) {
         <button data-year="" class="${!state.year ? 'on' : ''}"><i></i><span>All</span></button>
         ${years.map((y) => `<button data-year="${y}" class="${state.year === y ? 'on' : ''} ${perYear[y] ? '' : 'none'}" ${perYear[y] ? '' : 'disabled'}><i style="height:${Math.max(6, (perYear[y] / maxYear) * 62)}px"></i><span>’${String(y).slice(2)}</span></button>`).join('')}
       </div>
-      <div class="bx-yearlabel">${state.year ? `<b>${state.year}</b> · ${perYear[state.year]} ${perYear[state.year] === 1 ? 'motion' : 'motions'}` : `<b>All years</b> · ${distinct} motions, oldest first`}</div>
+      <div class="bx-yearlabel"><span>${state.year ? `<b>${state.year}</b> · ${perYear[state.year]} ${perYear[state.year] === 1 ? 'motion' : 'motions'}` : `<b>All years</b> · ${distinct} motions, oldest first`}</span><button class="bx-playall" data-play="year">${I.play} Play</button></div>
       <div class="bx-grid">${list.map(card).join('')}</div>`;
       const sel = browse.querySelector('#years .on');
       if (sel && state.year) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -135,16 +138,26 @@ export async function renderBaranger(page, r, ctx) {
         const cover = all.find((p) => p.themes.includes(t.id) && p !== all[0]);
         return `<button class="bx-theme press ${state.theme === t.id ? 'on' : ''}" data-theme="${t.id}">${cover ? ph(src(cover.sm || cover.sq)) : ''}<span><b>${esc(t.name)}</b><em>${counts[t.id]} motions</em></span></button>`;
       }).join('')}</div>
-      <div class="bx-yearlabel" id="tl">${state.theme ? `<b>${esc(B.themes.find((t) => t.id === state.theme)?.name || '')}</b> · ${list.length} motions` : 'Pick a theme'}</div>
+      <div class="bx-yearlabel" id="tl"><span>${state.theme ? `<b>${esc(B.themes.find((t) => t.id === state.theme)?.name || '')}</b> · ${list.length} motions` : 'Pick a theme'}</span>${state.theme ? `<button class="bx-playall" data-play="theme">${I.play} Play</button>` : ''}</div>
       <div class="bx-grid">${list.map(card).join('')}</div>`;
     } else {
       const list = all.slice().sort((a, b) => a.num - b.num || a.model.localeCompare(b.model));
-      browse.innerHTML = `<div class="bx-yearlabel"><b>${distinct}</b> models in the collection, by Baranger model number</div>
-        <div class="list bx-check">${list.map((p) => `<a class="row img" href="${pieceHref(p)}"><span class="bx-badge">${esc(p.model.replace('M-', ''))}</span>${ph(src(p.sq || p.sm), 'th studio')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${p.year || 'Year unknown'}${p.themes[0] ? ' · ' + esc(B.themes.find((t) => t.id === p.themes[0]).name) : ''}</div></div>${I.chev}</a>`).join('')}</div>`;
+      const mine = list.filter((p) => ctx.isSeenModel(p.model)).length;
+      browse.innerHTML = `<div class="bx-yearlabel"><span><b>${distinct}</b> models by number · <b>${mine}</b> stamped</span></div>
+        <div class="list bx-check">${list.map((p) => `<a class="row img ${ctx.isSeenModel(p.model) ? 'seen' : ''}" href="${pieceHref(p)}"><span class="bx-badge">${ctx.isSeenModel(p.model) ? I.check : esc(p.model.replace('M-', ''))}</span>${ph(src(p.sq || p.sm), 'th studio')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${p.year || 'Year unknown'}${p.themes[0] ? ' · ' + esc(B.themes.find((t) => t.id === p.themes[0]).name) : ''}</div></div>${I.chev}</a>`).join('')}</div>`;
     }
     wireImages(browse);
   };
   browse.addEventListener('click', (e) => {
+    const pl = e.target.closest('[data-play]');
+    if (pl) {
+      const list = pl.dataset.play === 'year'
+        ? all.filter((p) => !state.year || p.year === state.year).sort((a, b) => (a.year || 9999) - (b.year || 9999) || a.num - b.num)
+        : all.filter((p) => p.themes.includes(state.theme)).sort((a, b) => a.num - b.num);
+      const label = pl.dataset.play === 'year' ? (state.year ? `Baranger ${state.year}` : 'Baranger Theater') : B.themes.find((t) => t.id === state.theme)?.name;
+      ctx.openTheater({ list: list.filter((p) => p.xl || p.sm), title: label });
+      return;
+    }
     const y = e.target.closest('[data-year]');
     if (y) { state.year = Number(y.dataset.year) || null; setURL(); draw(); return; }
     const t = e.target.closest('[data-theme]');

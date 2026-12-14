@@ -6,7 +6,7 @@ const IMG = 'map-img';
 const MAX_IMG = 900;
 
 const SHELL_FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'baranger.js', 'content.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'baranger.js', 'feed.js', 'play.js', 'content.js', 'manifest.webmanifest',
   'fonts/instrument-serif.woff2', 'fonts/instrument-serif-italic.woff2', 'favicon.png', 'apple-touch-icon.png',
   'icons/icon-192.png', 'icons/icon-512.png',
   'data/tree.json',

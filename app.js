@@ -1,5 +1,7 @@
 /* Pollack Advertising Museum — app */
-import { renderBaranger, parseBaranger } from './baranger.js';
+import { renderBaranger, parseBaranger, themeOf } from './baranger.js';
+import { openFeed, closeFeed, feedOpen } from './feed.js';
+import { renderPlay } from './play.js';
 
 const M = window.MUSEUM;
 const $ = (s, el = document) => el.querySelector(s);
@@ -33,6 +35,9 @@ const I = {
   plusbox: '<svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm6 4v4H7v2h4v4h2v-4h4v-2h-4V7z"/></svg>',
   search: '<svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="m12 2 2.9 6.9 7.1.6-5.4 4.7 1.6 7.3L12 17.7 5.8 21.5l1.6-7.3L2 9.5l7.1-.6z"/></svg>',
+  gem: '<svg viewBox="0 0 24 24"><path d="M7 3h10l4 5.5L12 21 3 8.5zm1.1 2L5.9 8h3.3l1.4-3zm5.3 0 1.4 3h3.3l-2.2-3zm-2.4.4L9.6 8h4.8zM5.8 10l5 6.9L9.2 10zm5.4 0 .8 6.5.8-6.5zm3.6 0-1.6 6.9 5-6.9z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.1v13.8a.6.6 0 0 0 .9.5l10.8-6.9a.6.6 0 0 0 0-1L8.9 4.6a.6.6 0 0 0-.9.5z"/></svg>',
+  theater: '<svg viewBox="0 0 24 24"><path d="M2 3h20v2c-2.5 0-3.5 2-3.5 6.5S20 19 22 21h-7c1-2 1.5-5 1.5-8S16 6 12 5c-4 1-4.5 5-4.5 8S8 19 9 21H2c2-2 3.5-5 3.5-9.5S4.5 5 2 5z"/></svg>',
 };
 
 /* ---------- toast ---------- */
@@ -164,6 +169,40 @@ function toggleSaved(im) {
   store.set('map.saved', saved);
   return isSaved(im.id);
 }
+/* passport: everything you look at gets a stamp */
+const seen = new Set(store.get('map.seen', []));
+const seenModels = new Set(store.get('map.seenModels', []));
+const seenBrands = new Set(store.get('map.seenBrands', []));
+let seenTimer = null;
+function markSeen(im) {
+  if (!im || im.local || im.id == null) return;
+  seen.add(im.id);
+  const t = parseTitle(im.t);
+  if (t.model) seenModels.add(t.model);
+  else if (im.a && tree?.albums[im.a]) { const b = brandOf(im.a); if (b) seenBrands.add(b.id); }
+  clearTimeout(seenTimer);
+  seenTimer = setTimeout(() => {
+    store.set('map.seen', [...seen].slice(-20000));
+    store.set('map.seenModels', [...seenModels]);
+    store.set('map.seenBrands', [...seenBrands]);
+  }, 400);
+}
+function passport() {
+  const best = store.get('map.best', {});
+  const topScore = Math.max(-1, ...Object.values(best));
+  const p = { pieces: seen.size, models: seenModels.size, brands: seenBrands.size, saved: saved.length };
+  p.badges = [
+    { name: 'First steps', how: 'Discover 10 pieces', on: p.pieces >= 10, icon: I.star },
+    { name: 'Explorer', how: 'Discover 250 pieces', on: p.pieces >= 250, icon: I.pin },
+    { name: 'Brand hopper', how: 'Visit 25 brands', on: p.brands >= 25, icon: I.shuffle },
+    { name: 'Opening night', how: 'See 25 Baranger motions', on: p.models >= 25, icon: I.gem },
+    { name: 'Full house', how: 'See every Baranger motion', on: p.models >= 140, icon: I.trophy },
+    { name: 'Quiz whiz', how: 'Score 8 or more in a game', on: topScore >= 8, icon: I.check },
+  ];
+  return p;
+}
+const isSeenModel = (m) => seenModels.has(m);
+
 let offlineAlbums = store.get('map.offline', {});
 async function saveAlbumOffline(id, imgs, onProgress) {
   const cache = await caches.open('map-offline');
@@ -211,7 +250,7 @@ function emptyState(title, body, icon = I.star) {
 }
 
 /* ---------- router ---------- */
-const TAB_OF = { home: 'home', explore: 'explore', collection: 'explore', album: 'explore', search: 'explore', piece: null, baranger: 'baranger', saved: 'saved', about: 'home', story: 'home' };
+const TAB_OF = { play: 'play', home: 'home', explore: 'explore', collection: 'explore', album: 'explore', search: 'explore', piece: null, baranger: 'baranger', saved: 'saved', about: 'home', story: 'home' };
 let current = { key: null, depth: 0, name: null };
 const scrollMemo = {};
 let scrollHandler = null;
@@ -228,12 +267,13 @@ function parseHash() {
 function depthOf(r) {
   if (r.name === 'album' && tree.albums[r.args[0]]) return albumPath(r.args[0]).length;
   if (r.name === 'piece') return 9;
-  if (r.name === 'about' || r.name === 'story') return 1;
+  if (r.name === 'about' || r.name === 'story' || (r.name === 'play' && r.args[0])) return 1;
   return 0;
 }
 let lastTab = 'home';
 async function route() {
   if (lb.open) closeLightbox(true);
+  if (feedOpen()) closeFeed(true);
   closeSheet();
   const r = parseHash();
   if (current.key) scrollMemo[current.key] = scrollY;
@@ -251,7 +291,7 @@ async function route() {
   const page = document.createElement('div');
   page.className = `page ${anim} p-${r.name}`;
   try {
-    const fn = { home: pageHome, explore: pageExplore, collection: pageExplore, search: pageExplore, album: pageAlbum, piece: pagePiece, baranger: pageBaranger, saved: pageSaved, about: pageAbout, story: pageAbout }[r.name] || pageHome;
+    const fn = { home: pageHome, explore: pageExplore, collection: pageExplore, search: pageExplore, album: pageAlbum, piece: pagePiece, baranger: pageBaranger, play: pagePlay, saved: pageSaved, about: pageAbout, story: pageAbout }[r.name] || pageHome;
     await fn(page, r);
   } catch (err) {
     console.error(err);
@@ -389,6 +429,14 @@ async function pageHome(page) {
     </section>` : ''}
 
     <section class="sec">
+      <div class="duo">
+        <button class="duo-card theater press" id="homeTheater"><span class="ic">${I.theater}</span><b>Baranger Theater</b><span>Watch every motion, one by one</span></button>
+        <button class="duo-card press" id="homeWander"><span class="ic">${I.shuffle}</span><b>Wander</b><span>An endless stroll through the collection</span></button>
+      </div>
+      <a class="playstrip press" href="#/play"><span class="ic">${I.star}</span><div class="grow"><b>Games and your passport</b><span>Guess the Year, Name That Brand, badges</span></div>${I.chev}</a>
+    </section>
+
+    <section class="sec">
       <div class="sechead"><div><h2>Object of the day</h2><div class="sub">A new piece every day. Shuffle for more.</div></div></div>
       <div class="daily" id="daily"><a class="ph studio" href="#/explore"></a><div class="row2"><div class="grow"><div class="t">&nbsp;</div><div class="s">&nbsp;</div></div><button class="shuffle" aria-label="Show another piece">${I.shuffle}</button></div></div>
     </section>
@@ -421,6 +469,8 @@ async function pageHome(page) {
     ${footer()}
   </div>`;
 
+  $('#homeTheater', page)?.addEventListener('click', () => openTheater());
+  $('#homeWander', page)?.addEventListener('click', () => openWander());
   page.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#/about'; });
   $$('#rooms [data-i]', page).forEach((b) => b.addEventListener('click', () =>
     openLightbox(M.gallery.map((f, i) => ({ id: `g${i}`, t: 'Inside the Pollack Advertising Museum', xl: museumImg(f), local: true })), Number(b.dataset.i))));
@@ -610,6 +660,13 @@ async function pagePiece(page, r) {
   const related = imgs.filter((x) => x.id !== im.id);
   const more = related.slice(Math.max(0, idx - 3)).concat(related.slice(0, Math.max(0, idx - 3))).slice(0, 12);
   const sameYear = isBara && year ? imgs.filter((x) => x.id !== im.id && parseTitle(x.t).year === year) : [];
+  markSeen(im);
+  let prevM = null, nextM = null, themes = [];
+  if (isBara) {
+    const ms = (await motionList().catch(() => [])).slice().sort((a, b) => a.num - b.num || a.model.localeCompare(b.model));
+    const k = ms.findIndex((x) => x.model === model);
+    if (k >= 0) { prevM = ms[k - 1] || null; nextM = ms[k + 1] || null; themes = ms[k].themes; }
+  }
 
   page.innerHTML = topbar({ title: name, back, over: true }) + `
   <button class="stage" id="stage" aria-label="Open full screen">${img(src(im.xl || im.sm), name, true)}<span class="zoom">${I.expand}</span></button>
@@ -619,8 +676,11 @@ async function pagePiece(page, r) {
     <div class="actions">
       <button class="pill ghost ${isSaved(im.id) ? 'on' : ''}" id="save">${I.heart} ${isSaved(im.id) ? 'Saved' : 'Save'}</button>
       <button class="pill ghost" id="share">${I.share} Share</button>
+      ${isBara ? `<button class="pill ghost" id="watch">${I.play} Theater</button>` : `<button class="pill ghost" id="wander">${I.shuffle} Wander</button>`}
     </div>
+    ${isBara && themes.length ? `<div class="chips">${themes.map((t) => `<a class="chip" href="#/baranger?view=themes&theme=${t}">${esc(themeName(t))}</a>`).join('')}</div>` : ''}
     ${isBara ? `<p class="prose" style="margin-top:20px"><span style="color:var(--text-2);font-size:15px;line-height:1.5">One of ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers, never sold. Each ran on a small electric motor in a repeating loop.</span></p>` : ''}
+    ${prevM || nextM ? `<nav class="mnav">${prevM ? `<a class="press" href="${pieceHref(prevM)}"><span>${I.back} ${esc(prevM.model)}</span><b>${esc(prevM.name)}</b></a>` : '<span></span>'}${nextM ? `<a class="press nx" href="${pieceHref(nextM)}"><span>${esc(nextM.model)} ${I.chev}</span><b>${esc(nextM.name)}</b></a>` : '<span></span>'}</nav>` : ''}
     ${sameYear.length ? `<section class="sec"><div class="sechead"><h2>Also from ${year}</h2></div><div class="shelf">${sameYear.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     ${more.length ? `<section class="sec"><div class="sechead"><h2>More ${isBara ? 'motions' : `from ${esc(prettyName(brand?.n || ''))}`}</h2>${isBara ? '<a href="#/baranger">See all</a>' : `<a href="#/album/${aId}">See all</a>`}</div><div class="shelf">${more.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     <p class="foot"><a href="${esc(pieceUrl(im))}" target="_blank" rel="noopener">View on pollackmuseum.com</a></p>
@@ -629,11 +689,82 @@ async function pagePiece(page, r) {
   const sv = $('#save', page);
   sv.addEventListener('click', () => { const on = toggleSaved(im); sv.classList.toggle('on', on); sv.innerHTML = `${I.heart} ${on ? 'Saved' : 'Save'}`; });
   $('#share', page).addEventListener('click', () => share(`${name} · Pollack Advertising Museum`, pieceUrl(im)));
+  $('#watch', page)?.addEventListener('click', async () => {
+    const ms = (await motionList().catch(() => [])).filter((x) => x.xl || x.sm).sort((a, b) => a.num - b.num);
+    const k = ms.findIndex((x) => x.model === model);
+    openTheater({ list: ms, start: Math.max(0, k) });
+  });
+  $('#wander', page)?.addEventListener('click', () => openWander());
 }
 
 /* ---------- Baranger ---------- */
 function pageBaranger(page, r) {
-  return renderBaranger(page, r, { tree, loadAlbum, src, esc, fmt, img, ph, topbar, openLightbox, wireImages, I, toast, pieceHref, setKey: (k) => { current.key = k; } });
+  return renderBaranger(page, r, { tree, loadAlbum, src, esc, fmt, img, ph, topbar, openLightbox, wireImages, I, toast, pieceHref, isSeenModel, openTheater, setKey: (k) => { current.key = k; } });
+}
+
+/* ---------- shared: motions, theater, wander ---------- */
+let motionCache = null;
+async function motionList() {
+  if (motionCache) return motionCache;
+  const id = baraRoot();
+  if (!id) return [];
+  const imgs = await loadAlbum(id);
+  const byModel = new Map();
+  for (const im of imgs) {
+    const p = parseBaranger(im.t);
+    if (!p || byModel.has(p.model)) continue;
+    byModel.set(p.model, { ...im, ...p, t: im.t, themes: themeOf(p.name, M.baranger.themes) });
+  }
+  motionCache = [...byModel.values()];
+  return motionCache;
+}
+const themeName = (id) => M.baranger.themes.find((t) => t.id === id)?.name || '';
+function describe(im) {
+  const t = parseTitle(im.t);
+  if (t.model) {
+    const themes = im.themes || themeOf(t.name, M.baranger.themes);
+    return { name: t.name, model: t.model, year: t.year, kicker: 'Baranger Motion', meta: 'Baranger Studios, South Pasadena', chips: themes.map(themeName).filter(Boolean) };
+  }
+  const brand = im.a && tree.albums[im.a] ? prettyName(brandOf(im.a)?.n || '') : '';
+  return { name: t.name, kicker: brand && brand !== t.name ? brand : prettyName(rootOf(im.a)?.n || ''), meta: [t.year, t.dims].filter(Boolean).join(' · ') };
+}
+const feedCtx = () => ({ src, esc, parseTitle, pieceHref, isSaved, toggleSaved, share, pieceUrl, markSeen, describe, I });
+async function openTheater({ list = null, start = 0, title = 'Baranger Theater' } = {}) {
+  let items = list;
+  if (!items) {
+    try { items = (await motionList()).filter((m) => m.xl || m.sm); } catch { items = []; }
+    // unseen motions first, in a fresh order each time
+    items = items.slice().sort(() => Math.random() - 0.5).sort((a, b) => isSeenModel(a.model) - isSeenModel(b.model));
+  }
+  if (!items.length) { toast(navigator.onLine ? 'The motions could not be loaded' : 'Connect once to load the motions'); return; }
+  openFeed({ skin: 'theater', items, start, title }, feedCtx());
+}
+const wanderPool = () => Object.keys(tree.albums).map(Number).filter((id) => tree.albums[id].i > 0);
+async function wanderBatch(n = 10) {
+  const out = [];
+  const pool = wanderPool();
+  for (let k = 0; k < n * 2 && out.length < n; k++) {
+    try { const im = await randomPiece(Math.random, pool); if (im && (im.sm || im.xl) && !out.includes(im)) out.push(im); } catch {}
+  }
+  return out;
+}
+async function openWander(first = null) {
+  const items = await wanderBatch(8);
+  if (first) items.unshift(first);
+  if (!items.length) { toast(navigator.onLine ? 'The collection could not be loaded' : 'Connect once to wander the collection'); return; }
+  openFeed({ skin: 'wander', items, title: 'Wander', more: () => wanderBatch(10) }, feedCtx());
+}
+function topBrands() {
+  return allBrands().filter((b) => b.i >= 3 && prettyName(b.n).length <= 22 && !/misc|other|unknown|various/i.test(b.n)).sort((a, b) => b.t - a.t).slice(0, 80);
+}
+
+/* ---------- Play ---------- */
+function pagePlay(page, r) {
+  return renderPlay(page, r, {
+    tree, loadAlbum, src, esc, fmt, ph, topbar, I, toast, store, share, pieceHref, parseTitle, prettyName, coverOf,
+    motions: () => motionList().catch(() => []), passport, markSeen, openTheater: () => openTheater(), openWander: () => openWander(),
+    randomPiece: () => randomPiece(), topBrands,
+  });
 }
 
 /* ---------- Saved ---------- */
@@ -642,6 +773,7 @@ async function pageSaved(page) {
   page.innerHTML = topbar({ title: 'Saved' }) + `<div class="spacer-top"></div>
   <div class="pad">
     <h1 class="largetitle">Saved</h1>
+    ${(() => { const pp = passport(); return `<a class="pp-strip press" href="#/play"><div><b>${fmt(pp.pieces)}</b><span>discovered</span></div><div><b>${pp.models}</b><span>motions seen</span></div><div><b>${pp.badges.filter((b) => b.on).length}/${pp.badges.length}</b><span>badges</span></div>${I.chev}</a>`; })()}
     ${saved.length ? `<p class="lede">${fmt(saved.length)} ${saved.length === 1 ? 'piece' : 'pieces'}. Saved pieces work offline too.</p><div class="wall">${saved.map((im) => pieceCard(im)).join('')}</div>`
     : emptyState('Nothing saved yet', 'Tap Save on any piece to keep it here, ready even without a connection.', I.heart)}
     ${off.length ? `<div class="label">Albums saved for offline</div><div class="list">${off.map(([id, n]) => `<a class="row img" href="#/album/${id}">${ph(coverOf(tree.albums[id]), 'th studio')}<div class="grow"><div class="t">${esc(prettyName(tree.albums[id].n))}</div><div class="s">${fmt(n)} photos</div></div>${I.chev}</a>`).join('')}</div>` : ''}
@@ -749,6 +881,7 @@ function updateLightbox() {
   const im = lb.items[lb.idx];
   if (!im) return;
   [lb.idx, lb.idx + 1, lb.idx - 1, lb.idx + 2].forEach(loadSlide);
+  markSeen(im);
   const { name, dims, model, year, part } = parseTitle(im.t);
   $('.lb-count', lb.el).textContent = lb.items.length > 1 ? `${lb.idx + 1} of ${fmt(lb.items.length)}` : '';
   $('.lb-title', lb.el).textContent = name;
