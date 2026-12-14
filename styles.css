@@ -959,8 +959,11 @@ html[data-dir="tab"]::view-transition-new(root) { animation: vtTabIn 0.42s var(-
 .about-seal { width: 150px; height: 150px; margin: 4px auto 6px; }
 .about-seal .seal { width: 100%; height: 100%; }
 .about-seal .rays { transform-box: view-box; transform-origin: 100px 100px; animation: raysSpin 90s linear infinite; }
-.p-about .largetitle, .p-about .lede { text-align: center; }
+.p-about .largetitle, .p-about .lede, .p-story .largetitle, .p-story .lede { text-align: center; }
 .tab-lens { view-transition-name: tab-lens; }
 ::view-transition-group(tab-lens) { z-index: 11; animation-duration: 0.55s; animation-timing-function: var(--spring); }
 ::view-transition-old(tab-lens), ::view-transition-new(tab-lens) { animation: none; mix-blend-mode: normal; height: 100%; }
 ::view-transition-old(tab-lens) { display: none; }
+.hero h1 { text-shadow: 0 2px 28px rgba(0,0,0,0.45); }
+.hero h1 i .w { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(0,0,0,0.5)); }
+.hero::after { background: linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.45) 48%, rgba(0,0,0,0.8) 66%, rgba(0,0,0,0.95) 84%, #000 100%); }

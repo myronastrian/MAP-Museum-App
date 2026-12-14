@@ -14,6 +14,7 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 - **Passport**: every piece you open is stamped. See how many pieces, brands and Baranger motions you've discovered and earn badges.
 - **Saved**: favorites, albums saved for offline, and your passport summary.
 - **About**: welcome letter, the Guinness record, a timeline, visiting info and press.
+- **Studio look**: a launch intro built on the MAP seal (sunburst, gold ring, monogram) that hands off seamlessly from the iOS splash screen, a floating glass tab bar with a gliding gold lens, gold-foil display type, a cycling cinematic hero, a marquee ticker, scroll reveals, press-tilt cards, film grain and light haptics on iPhone.
 - Always-dark "museum after dark" design so the studio photographs glow, iOS-native bars, safe areas, splash screens and icon; works offline.
 
 ## How it works
@@ -25,12 +26,14 @@ No framework and no build step: plain HTML, CSS and ES modules, so it loads fast
 | `index.html` | App shell, iOS meta tags, icons and splash screens |
 | `app.js` | Router, screens, gallery viewer, offline saving |
 | `content.js` | Museum copy (welcome text, history, press, Baranger story and themes). Edit this to change wording |
+| `brand.js` | The MAP seal and the launch intro markup |
 | `baranger.js` | The Baranger Motions section and the parser for titles like `Alice in Wonderland M-111, 1945` |
 | `feed.js` | Full-screen vertical feeds: the Baranger Theater and Wander |
 | `play.js` | The Play tab: games and the passport |
 | `styles.css` | All styling, light and dark |
 | `sw.js` | Service worker (offline + image cache) |
 | `manifest.webmanifest` | Install metadata |
+| `scripts/build-brand.mjs` | Writes the intro into `index.html`; with `--images` re-renders the splash screens |
 | `scripts/build-catalog.mjs` | Pulls the full collection from the museum's Piwigo gallery API into `data/` |
 
 The collection catalog (`data/`) is generated at deploy time, not committed. GitHub Actions rebuilds it on every push and once a day, so new photos added to pollackmuseum.com/photos show up in the app automatically. Photos themselves are loaded from pollackmuseum.com.
