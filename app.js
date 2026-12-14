@@ -405,9 +405,11 @@ async function route() {
   lastTab = tab;
   document.body.dataset.page = r.name;
   const tabChanged = !$(`.tabbar a.active[data-tab="${tab}"]`);
-  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
-  moveLens(!!view.firstChild);
   if (tabChanged && view.firstChild) haptic();
+  const setTab = (animate) => {
+    $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+    moveLens(animate);
+  };
   scrollHandler = null;
   const page = document.createElement('div');
   page.className = `page ${anim} p-${r.name}${view.firstChild ? '' : ' first'}`;
@@ -428,6 +430,7 @@ async function route() {
   }
   const swap = () => {
     if (anim !== 'back') $$('.hero h1, .cover h1, .largetitle, .piece-head h1, .bx-title', page).forEach(splitWords);
+    setTab(!vtOn && !!view.firstChild);
     view.replaceChildren(page);
     bindTopbar(page);
     wireImages(page);
@@ -435,7 +438,8 @@ async function route() {
     scrollTo(0, y);
   };
   const dir = anim === 'tab' ? 'tab' : anim === 'back' ? 'back' : 'fwd';
-  if (document.startViewTransition && !reduceMotion && view.firstChild) {
+  const vtOn = !!(document.startViewTransition && !reduceMotion && view.firstChild);
+  if (vtOn) {
     document.documentElement.dataset.dir = dir;
     document.documentElement.classList.add('vt');
     activeVT?.skipTransition();
@@ -949,6 +953,7 @@ async function pageAbout(page) {
   const W = M.welcome, R = M.record_section, H = M.history;
   page.innerHTML = topbar({ title: 'About', back: { href: '#/', label: 'Today' } }) + `<div class="spacer-top"></div>
   <div class="pad">
+    <div class="about-seal">${seal({ id: 'ab' })}</div>
     <h1 class="largetitle">About the museum</h1>
     <p class="lede">The collector, the record, and how to visit</p>
     ${ph(museumImg(W.portrait), 'portrait', M.founder, true)}

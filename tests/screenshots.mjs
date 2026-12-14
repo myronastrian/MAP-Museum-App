@@ -28,6 +28,11 @@ for (const scheme of ['light', 'dark']) {
     ['search', '#/search?q=coca', 0], ['story', '#/story', 0],
     ['play', '#/play', 0], ['play-2', '#/play', 800], ['quiz-year', '#/play/year', 0], ['quiz-brand', '#/play/brand', 0],
   ];
+  // the launch intro plays once per session
+  await page.goto(BASE, { waitUntil: 'load' }).catch(() => {});
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/${scheme}-intro.png` });
+  await page.waitForTimeout(3000);
   for (const [name, hash, y] of views) {
     await page.goto(BASE + hash, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(1500);

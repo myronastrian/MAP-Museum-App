@@ -956,3 +956,11 @@ html[data-dir="tab"]::view-transition-old(root) { animation: vtTabOut 0.22s ease
 html[data-dir="tab"]::view-transition-new(root) { animation: vtTabIn 0.42s var(--out) both; }
 @keyframes vtTabOut { to { opacity: 0; transform: scale(0.985); } }
 @keyframes vtTabIn { from { opacity: 0; transform: scale(1.015); } }
+.about-seal { width: 150px; height: 150px; margin: 4px auto 6px; }
+.about-seal .seal { width: 100%; height: 100%; }
+.about-seal .rays { transform-box: view-box; transform-origin: 100px 100px; animation: raysSpin 90s linear infinite; }
+.p-about .largetitle, .p-about .lede { text-align: center; }
+.tab-lens { view-transition-name: tab-lens; }
+::view-transition-group(tab-lens) { z-index: 11; animation-duration: 0.55s; animation-timing-function: var(--spring); }
+::view-transition-old(tab-lens), ::view-transition-new(tab-lens) { animation: none; mix-blend-mode: normal; height: 100%; }
+::view-transition-old(tab-lens) { display: none; }
