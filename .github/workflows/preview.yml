@@ -26,6 +26,17 @@ jobs:
       - name: Build catalog
         continue-on-error: true
         run: node scripts/build-catalog.mjs
+      - name: Fall back to the live catalog
+        run: |
+          [ -f data/tree.json ] && exit 0
+          node -e "
+          const B='https://myronastrian.github.io/MAP-Museum-App/data/';const fs=require('fs');
+          (async()=>{fs.mkdirSync('data/albums',{recursive:true});
+          const get=async(p)=>{const r=await fetch(B+p);if(r.ok)fs.writeFileSync('data/'+p,Buffer.from(await r.arrayBuffer()));};
+          await get('tree.json');await get('search.json');
+          const t=JSON.parse(fs.readFileSync('data/tree.json'));const ids=Object.keys(t.albums).filter(i=>t.albums[i].i>0);
+          for(let k=0;k<ids.length;k+=20)await Promise.all(ids.slice(k,k+20).map(i=>get('albums/'+i+'.json')));
+          console.log('fetched',ids.length,'albums');})()"
       - name: Capture
         run: |
           npm install --no-save playwright@1

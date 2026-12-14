@@ -49,7 +49,7 @@ export async function renderBaranger(page, r, ctx) {
   page.innerHTML = topbar({ title: B.title, over: true, right: `<a class="roundbtn" href="#/explore?q=baranger" aria-label="Search">${I.search}</a>` }) + `
   <section class="bx-hero">
     <button class="bx-stage" id="stage" aria-label="Open in full screen">${order[0] ? `<img class="bx-frame on" src="${esc(src(order[0].xl || order[0].sm))}" alt="${esc(order[0].name)}">` : ''}</button>
-    <div class="bx-head">
+    <div class="bx-head"><div class="bx-rays" aria-hidden="true"></div>
       <div class="bx-now" id="now">${nowLine(order[0])}</div>
       <h1 class="bx-title">Baranger<br>Motions</h1>
       <p class="bx-tag">${esc(B.tagline)}</p>
