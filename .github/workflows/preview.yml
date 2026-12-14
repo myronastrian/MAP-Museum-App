@@ -1,0 +1,56 @@
+name: Branch preview
+
+# Builds a work-in-progress branch with the real catalog and photos, captures iPhone
+# screenshots, and publishes them (plus the catalog and the photos it used) to the
+# `preview` branch so changes can be reviewed before they reach main.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build catalog
+        continue-on-error: true
+        run: node scripts/build-catalog.mjs
+      - name: Fall back to the live catalog
+        run: |
+          [ -f data/tree.json ] && exit 0
+          node -e "
+          const B='https://myronastrian.github.io/MAP-Museum-App/data/';const fs=require('fs');
+          (async()=>{fs.mkdirSync('data/albums',{recursive:true});
+          const get=async(p)=>{const r=await fetch(B+p);if(r.ok)fs.writeFileSync('data/'+p,Buffer.from(await r.arrayBuffer()));};
+          await get('tree.json');await get('search.json');
+          const t=JSON.parse(fs.readFileSync('data/tree.json'));const ids=Object.keys(t.albums).filter(i=>t.albums[i].i>0);
+          for(let k=0;k<ids.length;k+=20)await Promise.all(ids.slice(k,k+20).map(i=>get('albums/'+i+'.json')));
+          console.log('fetched',ids.length,'albums');})()"
+      - name: Capture
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          npx --yes serve -l 8080 . > /dev/null 2>&1 &
+          sleep 3
+          node tests/smoke.mjs || echo "SMOKE FAILED" > /tmp/smoke-failed
+          APP_URL=http://localhost:8080/ OUT=/tmp/out/shots SAVE_IMG=/tmp/out/img node tests/screenshots.mjs
+          cp -r data /tmp/out/data
+          [ -f /tmp/smoke-failed ] && cp /tmp/smoke-failed /tmp/out/ || true
+      - name: Publish to preview branch
+        run: |
+          cd /tmp/out
+          git init -q -b preview
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Preview ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview

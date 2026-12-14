@@ -31,7 +31,7 @@ async function hub(page, ctx) {
     <h1 class="largetitle">Play</h1>
     <p class="lede">Shows, games and a passport for the whole collection</p>
 
-    <button class="theater-card press" id="openTheater">
+    <button class="theater-card press tilt" id="openTheater">
       <div class="tc-bulbs"></div>
       <div class="tc-stage">${tCover ? ph(src(tCover.xl || tCover.sm), 'studio', tCover.name) : ''}<div class="tc-curtain l"></div><div class="tc-curtain r"></div></div>
       <div class="tc-copy">
@@ -42,7 +42,7 @@ async function hub(page, ctx) {
       </div>
     </button>
 
-    <button class="wander-card press" id="openWander">
+    <button class="wander-card press tilt" id="openWander">
       ${wCover ? ph(src(wCover.xl || wCover.sm), 'studio', '') : ''}
       <div class="wc-copy"><div class="kicker">Wander the museum</div><div class="wc-title">An endless stroll through ${fmt(tree.total || 7377)} pieces</div><span class="pill ghost">${ctx.I.shuffle} Start wandering</span></div>
     </button>
@@ -50,11 +50,11 @@ async function hub(page, ctx) {
     <section class="sec">
       <div class="sechead"><div><h2>Games</h2><div class="sub">Ten rounds each. How well do you know the collection?</div></div></div>
       <div class="games">
-        <a class="game press" href="#/play/year">
+        <a class="game press tilt" href="#/play/year">
           ${qCover ? ph(src(qCover.sm || qCover.sq), 'studio', '') : ''}
           <div class="g-copy"><div class="g-k">Baranger</div><div class="g-t">Guess the Year</div><div class="g-s">${best.year != null ? `Best ${best.year}/${ROUNDS}` : '1937 to 1959'}</div></div>
         </a>
-        <a class="game press" href="#/play/brand">
+        <a class="game press tilt" href="#/play/brand">
           ${bCover ? ph(bCover, 'studio', '') : ''}
           <div class="g-copy"><div class="g-k">Advertising</div><div class="g-t">Name That Brand</div><div class="g-s">${best.brand != null ? `Best ${best.brand}/${ROUNDS}` : `${fmt(brands.length)} famous faces`}</div></div>
         </a>
@@ -189,6 +189,7 @@ async function quiz(page, ctx, game) {
 
   const answer = (k) => {
     const right = k === cur.answer;
+    window.mapHaptic?.();
     board.querySelectorAll('.q-opt').forEach((b, n) => {
       b.disabled = true;
       if (n === cur.answer) b.classList.add('right');

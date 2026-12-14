@@ -1,6 +1,7 @@
 // Captures iPhone screenshots of the live app and reports broken images.
 import { chromium, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const BASE = process.env.APP_URL || 'https://myronastrian.github.io/MAP-Museum-App/';
 const OUT = process.env.OUT || 'shots';
@@ -14,6 +15,12 @@ for (const scheme of ['light', 'dark']) {
   page.on('requestfailed', (r) => failed.add(r.url() + ' ' + (r.failure()?.errorText || '')));
   page.on('response', (r) => { if (r.status() >= 400) failed.add(r.url() + ' ' + r.status()); });
   page.on('pageerror', (e) => report.push(`[${scheme}] pageerror ${e}`));
+  // keep a copy of every museum photo so the app can be previewed offline (SAVE_IMG=dir)
+  if (process.env.SAVE_IMG) page.on('response', async (r) => {
+    const u = new URL(r.url());
+    if (u.hostname !== 'pollackmuseum.com' || !/\.(jpe?g|png|webp)$/i.test(u.pathname) || r.status() !== 200) return;
+    try { const f = process.env.SAVE_IMG + u.pathname; mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, await r.body()); } catch {}
+  });
   const views = [
     ['home', '', 0], ['home-2', '', 900], ['home-3', '', 1800],
     ['collection', '#/collection', 0], ['album-baranger', '#/album/252', 0], ['album-am', '#/album/1', 0],
@@ -21,6 +28,11 @@ for (const scheme of ['light', 'dark']) {
     ['search', '#/search?q=coca', 0], ['story', '#/story', 0],
     ['play', '#/play', 0], ['play-2', '#/play', 800], ['quiz-year', '#/play/year', 0], ['quiz-brand', '#/play/brand', 0],
   ];
+  // the launch intro plays once per session
+  await page.goto(BASE, { waitUntil: 'load' }).catch(() => {});
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/${scheme}-intro.png` });
+  await page.waitForTimeout(3000);
   for (const [name, hash, y] of views) {
     await page.goto(BASE + hash, { waitUntil: 'networkidle' }).catch(() => {});
     await page.waitForTimeout(1500);

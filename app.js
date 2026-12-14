@@ -2,6 +2,7 @@
 import { renderBaranger, parseBaranger, themeOf } from './baranger.js';
 import { openFeed, closeFeed, feedOpen } from './feed.js';
 import { renderPlay } from './play.js';
+import { seal } from './brand.js';
 
 const M = window.MUSEUM;
 const $ = (s, el = document) => el.querySelector(s);
@@ -249,6 +250,123 @@ function emptyState(title, body, icon = I.star) {
   return `<div class="empty">${icon}<h3>${esc(title)}</h3><p>${esc(body)}</p></div>`;
 }
 
+/* ---------- studio motion layer ---------- */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// light haptic tick: iOS 18+ gives haptic feedback when a switch checkbox is toggled
+const hapticEl = (() => {
+  const l = document.createElement('label');
+  l.setAttribute('aria-hidden', 'true');
+  l.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+  l.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+  document.body.append(l);
+  return l;
+})();
+function haptic() {
+  try { if (navigator.vibrate) navigator.vibrate(8); else if (isIOS) hapticEl.click(); } catch {}
+}
+window.mapHaptic = haptic;
+// split a title into words that rise in one after another
+function splitWords(el) {
+  let i = 0;
+  const walk = (node) => {
+    for (const n of [...node.childNodes]) {
+      if (n.nodeType === 3) {
+        const parts = n.textContent.split(/(\s+)/);
+        if (!n.textContent.trim()) continue;
+        const frag = document.createDocumentFragment();
+        for (const part of parts) {
+          if (!part) continue;
+          if (/^\s+$/.test(part)) { frag.append(part); continue; }
+          const w = document.createElement('span');
+          w.className = 'w';
+          w.style.setProperty('--i', i++);
+          w.textContent = part;
+          frag.append(w);
+        }
+        n.replaceWith(frag);
+      } else if (n.nodeType === 1 && !n.classList.contains('w')) walk(n);
+    }
+  };
+  walk(el);
+}
+// count numbers up when they come into view
+function countUp(el) {
+  const to = Number(el.dataset.count);
+  if (!to || reduceMotion) return;
+  const dur = 1600, t0 = performance.now() + (parseFloat(getComputedStyle(el).getPropertyValue('--enter')) || 0) * 1000;
+  el.textContent = '0';
+  const step = (t) => {
+    const p = Math.min(1, Math.max(0, (t - t0) / dur));
+    el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - p, 4))));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+let revealIO = null;
+function reveal(page, instant) {
+  revealIO?.disconnect();
+  $$('[data-count]', page).forEach((el) => (instant ? null : countUp(el)));
+  if (instant || reduceMotion || !('IntersectionObserver' in window)) return;
+  const sel = '.sec, .rv-me, .wall > *, .brands > *, .bx-grid > *, .bx-themes > *, .colls > *, .games > *, .badges > *, .list, .timeline .tl';
+  const els = $$(sel, page).filter((el) => !el.closest('.hero') && !el.closest('#results'));
+  els.forEach((el) => el.classList.add('rv'));
+  $$('.shelf', page).forEach((sh) => [...sh.children].forEach((c, i) => { c.classList.add('rv-x'); c.style.setProperty('--rd', `${Math.min(i, 6) * 70}ms`); }));
+  revealIO = new IntersectionObserver((entries) => {
+    let n = 0;
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target;
+      if (!el.style.getPropertyValue('--rd')) el.style.setProperty('--rd', `${Math.min(n++, 8) * 55}ms`);
+      el.classList.add('in');
+      $$('.rv-x', el).forEach((c) => c.classList.add('in'));
+      revealIO.unobserve(el);
+    }
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.01 });
+  els.forEach((el) => revealIO.observe(el));
+  // shelves outside a revealed section
+  $$('.shelf', page).filter((sh) => !sh.closest('.rv')).forEach((sh) => { sh.classList.add('rv'); revealIO.observe(sh); });
+}
+// press-tilt: cards lean toward your finger with a soft highlight
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.tilt');
+  if (!el || reduceMotion) return;
+  const r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  el.style.setProperty('--mx', `${x * 100}%`);
+  el.style.setProperty('--my', `${y * 100}%`);
+  el.style.setProperty('--ry', `${(x - 0.5) * 7}deg`);
+  el.style.setProperty('--rx', `${(0.5 - y) * 7}deg`);
+  el.classList.add('pressing');
+  const up = () => { el.classList.remove('pressing'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('scroll', up); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('scroll', up, { passive: true, once: true });
+}, { passive: true });
+// the gold lens that glides under the active tab
+const tabbar = $('.tabbar');
+function moveLens(animate = true) {
+  const a = $('.tabbar a.active');
+  const lens = $('.tab-lens');
+  tabbar.classList.toggle('no-lens', !a);
+  if (!a || !lens) return;
+  if (!animate) tabbar.classList.add('no-anim');
+  lens.style.setProperty('--lx', `${a.offsetLeft + 2}px`);
+  lens.style.setProperty('--lw', `${a.offsetWidth - 4}px`);
+  if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => tabbar.classList.remove('no-anim')));
+}
+addEventListener('resize', () => moveLens(false));
+// launch intro: let it play once, tap to skip
+const intro = $('#intro');
+let introDone = !intro || !document.documentElement.classList.contains('intro-on') || document.documentElement.classList.contains('splash');
+function endIntro(skip) {
+  if (introDone) return;
+  introDone = true;
+  if (skip) intro.classList.add('skip');
+  setTimeout(() => intro.classList.add('gone'), skip ? 320 : 0);
+}
+if (!introDone) {
+  intro.addEventListener('pointerdown', () => endIntro(true));
+  setTimeout(() => endIntro(false), 2550);
+}
+
 /* ---------- router ---------- */
 const TAB_OF = { play: 'play', home: 'home', explore: 'explore', collection: 'explore', album: 'explore', search: 'explore', piece: null, baranger: 'baranger', saved: 'saved', about: 'home', story: 'home' };
 let current = { key: null, depth: 0, name: null };
@@ -286,10 +404,15 @@ async function route() {
   current = { key: r.key, depth, name: r.name };
   lastTab = tab;
   document.body.dataset.page = r.name;
-  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  const tabChanged = !$(`.tabbar a.active[data-tab="${tab}"]`);
+  if (tabChanged && view.firstChild) haptic();
+  const setTab = (animate) => {
+    $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+    moveLens(animate);
+  };
   scrollHandler = null;
   const page = document.createElement('div');
-  page.className = `page ${anim} p-${r.name}`;
+  page.className = `page ${anim} p-${r.name}${view.firstChild ? '' : ' first'}`;
   try {
     const fn = { home: pageHome, explore: pageExplore, collection: pageExplore, search: pageExplore, album: pageAlbum, piece: pagePiece, baranger: pageBaranger, play: pagePlay, saved: pageSaved, about: pageAbout, story: pageAbout }[r.name] || pageHome;
     await fn(page, r);
@@ -306,13 +429,17 @@ async function route() {
     if (back && old) { back.style.viewTransitionName = 'piece-img'; old.style.viewTransitionName = 'piece-img'; }
   }
   const swap = () => {
+    if (anim !== 'back') $$('.hero h1, .cover h1, .largetitle, .piece-head h1, .bx-title', page).forEach(splitWords);
+    setTab(!vtOn && !!view.firstChild);
     view.replaceChildren(page);
     bindTopbar(page);
     wireImages(page);
+    reveal(page, anim === 'back' || restore);
     scrollTo(0, y);
   };
   const dir = anim === 'tab' ? 'tab' : anim === 'back' ? 'back' : 'fwd';
-  if (document.startViewTransition && !reduceMotion && view.firstChild) {
+  const vtOn = !!(document.startViewTransition && !reduceMotion && view.firstChild);
+  if (vtOn) {
     document.documentElement.dataset.dir = dir;
     document.documentElement.classList.add('vt');
     activeVT?.skipTransition();
@@ -331,7 +458,6 @@ async function route() {
   pendingShared = false;
   leavingPiece = r.name === 'piece' ? r.args[1] : null;
 }
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let activeVT = null;
 let pendingShared = false;
 let leavingPiece = null;
@@ -395,6 +521,8 @@ async function pageHome(page) {
   const rnd = seeded(today());
   const heroPick = motions.length ? motions[Math.floor(rnd() * motions.length)] : null;
   const heroT = heroPick ? parseTitle(heroPick.t) : null;
+  // the hero cycles through a few of today's highlights
+  const heroSlides = heroPick ? [heroPick, ...motions.filter((m) => m !== heroPick && (m.xl || m.sm)).sort(() => rnd() - 0.5).slice(0, 3)] : [];
   const shelfMotions = motions.slice().sort(() => rnd() - 0.5).slice(0, 10);
   const topBrands = brands.slice().sort((a, b) => b.t - a.t).slice(0, 14);
   const slotId = tree.roots.find((id) => /slot/i.test(tree.albums[id].n));
@@ -403,23 +531,31 @@ async function pageHome(page) {
 
   page.innerHTML = `
   <a class="hero" href="${heroPick ? pieceHref(heroPick) : '#/explore'}">
-    ${ph(heroPick ? src(heroPick.xl || heroPick.sm) : museumImg(M.gallery[0]), '', heroT?.name || 'The museum', true)}
-    <div class="top"><span class="wordmark">Pollack Museum</span><span class="info" data-go="#/about" aria-label="About the museum">${I.info}</span></div>
+    ${heroSlides.map((im, i) => `<div class="slide ${i ? '' : 'on'}" data-i="${i}">${ph(i ? '' : src(im.xl || im.sm), '', parseTitle(im.t).name, !i)}</div>`).join('') || ph(museumImg(M.gallery[0]), '', 'The museum', true)}
+    <div class="top"><span class="brandmark">${seal({ id: 'hm', withRays: false })}<span>Pollack<em>Advertising Museum</em></span></span><span class="info" data-go="#/about" aria-label="About the museum">${I.info}</span></div>
+    ${heroSlides.length > 1 ? `<div class="ticks">${heroSlides.map((_, i) => `<i class="${i ? '' : 'now'}"></i>`).join('')}</div>` : ''}
     <div class="copy">
       <span class="badge">${I.trophy} Guinness World Record</span>
       <h1>The world’s <i>largest</i> collection of advertising statues</h1>
-      ${heroT ? `<span class="obj"><span>On view today: <b>${esc(heroT.name)}${heroT.year ? `, ${heroT.year}` : ''}</b></span>${I.chev}</span>` : ''}
+      ${heroT ? `<span class="obj"><span>On view: <b>${esc(heroT.name)}${heroT.year ? `, ${heroT.year}` : ''}</b></span>${I.chev}</span>` : ''}
       <div class="statline">
-        <div><b>${fmt(M.record)}</b><span>statues</span></div>
-        <div><b>${fmt(brands.length || 220)}</b><span>brands</span></div>
-        <div><b>${distinctMotions || 146}</b><span>Baranger motions</span></div>
+        <div><b data-count="${M.record}">${fmt(M.record)}</b><span>statues</span></div>
+        <div><b data-count="${brands.length || 220}">${fmt(brands.length || 220)}</b><span>brands</span></div>
+        <div><b data-count="${distinctMotions || 146}">${distinctMotions || 146}</b><span>Baranger motions</span></div>
       </div>
     </div>
   </a>
+  <div class="ticker" aria-hidden="true"><div class="tk-track">${[0, 1].map(() => `<span>${[
+    ['Guinness World Record', `${fmt(M.record)} statues`],
+    ['Mesa, Arizona', 'Fifty years of collecting'],
+    ['Baranger Studios', `${distinctMotions || 146} motions`],
+    ['Brands A to Z', `${fmt(brands.length || 220)} faces`],
+    ['Slot machines', 'Cast iron & chrome'],
+  ].map(([a, b]) => `<b>${esc(a)}</b>${esc(b)}<i>✦</i>`).join('')}</span>`).join('')}</div></div>
   <div class="pad">
 
     ${motions.length ? `<section class="sec">
-      <a class="feature press" href="#/baranger">
+      <a class="feature press tilt" href="#/baranger">
         ${ph(src(shelfMotions[0]?.xl || shelfMotions[0]?.sm), '', '')}
         <div class="txt"><div class="kicker">The crown jewels</div><div class="deco">Baranger Motions</div>
         <p>Animated window displays rented to jewelers from 1937 to 1959. The museum has ${distinctMotions} of the 167 ever made.</p>
@@ -430,8 +566,8 @@ async function pageHome(page) {
 
     <section class="sec">
       <div class="duo">
-        <button class="duo-card theater press" id="homeTheater"><span class="ic">${I.theater}</span><b>Baranger Theater</b><span>Watch every motion, one by one</span></button>
-        <button class="duo-card press" id="homeWander"><span class="ic">${I.shuffle}</span><b>Wander</b><span>An endless stroll through the collection</span></button>
+        <button class="duo-card theater press tilt" id="homeTheater"><span class="ic">${I.theater}</span><b>Baranger Theater</b><span>Watch every motion, one by one</span></button>
+        <button class="duo-card press tilt" id="homeWander"><span class="ic">${I.shuffle}</span><b>Wander</b><span>An endless stroll through the collection</span></button>
       </div>
       <a class="playstrip press" href="#/play"><span class="ic">${I.star}</span><div class="grow"><b>Games and your passport</b><span>Guess the Year, Name That Brand, badges</span></div>${I.chev}</a>
     </section>
@@ -446,7 +582,7 @@ async function pageHome(page) {
       <div class="shelf">${topBrands.map((b) => `<a class="brand-tile press" href="#/album/${b.id}">${ph(coverOf(b), 'studio', '')}<div class="cap"><div class="t">${esc(prettyName(b.n))}</div><div class="s">${fmt(b.t)} pieces</div></div></a>`).join('')}</div>
     </section>` : ''}
 
-    <section class="sec"><button class="fact press" id="fact"><div class="k">Did you know</div><p></p><div class="more">Tap for another</div></button></section>
+    <section class="sec"><button class="fact press tilt" id="fact"><div class="k">Did you know</div><p></p><div class="more">Tap for another</div></button></section>
 
     ${slots.length ? `<section class="sec">
       <div class="sechead"><div><h2>Slot machines</h2><div class="sub">Cast-iron one-armed bandits and trade stimulators</div></div><a href="#/album/${slotId}">See all</a></div>
@@ -469,6 +605,7 @@ async function pageHome(page) {
     ${footer()}
   </div>`;
 
+  if (heroSlides.length > 1) heroCarousel(page, heroSlides);
   $('#homeTheater', page)?.addEventListener('click', () => openTheater());
   $('#homeWander', page)?.addEventListener('click', () => openWander());
   page.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#/about'; });
@@ -501,9 +638,39 @@ async function pageHome(page) {
   showDaily(seeded(today() + 7));
 }
 
+function heroCarousel(page, slides) {
+  const hero = $('.hero', page);
+  const DUR = 6500;
+  let i = 0;
+  const ticks = $$('.ticks i', hero);
+  ticks.forEach((t) => t.style.setProperty('--dur', `${DUR}ms`));
+  // the first slide waits for the intro to finish
+  if (page.classList.contains('first') && document.documentElement.classList.contains('intro-on')) ticks[0].style.animationDelay = '1.7s';
+  const load = (k) => {
+    const box = $(`.slide[data-i="${k}"] .ph`, hero);
+    if (box && !box.querySelector('img')) { box.innerHTML = img(src(slides[k].xl || slides[k].sm), parseTitle(slides[k].t).name); wireImages(box); }
+  };
+  load(1);
+  const next = () => {
+    if (!hero.isConnected) return clearInterval(timer);
+    if (document.hidden || scrollY > innerHeight * 0.8) return;
+    const k = (i + 1) % slides.length;
+    load(k); load((k + 1) % slides.length);
+    $$('.slide', hero).forEach((el) => el.classList.toggle('on', Number(el.dataset.i) === k));
+    ticks.forEach((t, j) => { t.className = j < k ? 'done' : j === k ? 'now' : ''; t.style.animationDelay = ''; });
+    const t = parseTitle(slides[k].t);
+    hero.href = pieceHref(slides[k]);
+    const obj = $('.obj', hero);
+    if (obj) { obj.classList.add('swap'); setTimeout(() => { $('b', obj).textContent = `${t.name}${t.year ? `, ${t.year}` : ''}`; obj.classList.remove('swap'); }, 400); }
+    i = k;
+  };
+  let timer;
+  setTimeout(() => { timer = setInterval(next, DUR); }, page.classList.contains('first') && document.documentElement.classList.contains('intro-on') ? 1700 : 0);
+}
+
 function footer() {
   const when = tree.generated ? new Date(tree.generated).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
-  return `<p class="foot">Pollack Advertising Museum · ${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></p>`;
+  return `<div class="foot">${seal({ id: 'ft' })}<div class="fw">Pollack Advertising Museum</div><div>${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></div></div>`;
 }
 
 /* ---------- Explore ---------- */
@@ -523,7 +690,7 @@ async function pageExplore(page, r) {
     <label class="search">${I.search}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Brands, characters, years" value="${esc(q0)}"><button class="x" id="x" aria-label="Clear" ${q0 ? '' : 'hidden'}>×</button></label>
     <div id="results"></div>
     <div id="browse">
-      <div class="colls">${colls.map((a) => `<a class="coll press ${/baranger/i.test(a.n) ? 'deco' : ''}" href="${/baranger/i.test(a.n) ? '#/baranger' : `#/album/${a.id}`}">${ph(coverOf(a))}<div class="lbl"><b>${esc(prettyName(a.n))}</b><span>${fmt(a.t)} pieces</span></div></a>`).join('')}</div>
+      <div class="colls">${colls.map((a) => `<a class="coll press tilt ${/baranger/i.test(a.n) ? 'deco' : ''}" href="${/baranger/i.test(a.n) ? '#/baranger' : `#/album/${a.id}`}">${ph(coverOf(a))}<div class="lbl"><b>${esc(prettyName(a.n))}</b><span>${fmt(a.t)} pieces</span></div></a>`).join('')}</div>
       ${brands.length ? `<div class="sechead sec" style="margin-bottom:0"><div><h2>All brands</h2><div class="sub">${fmt(brands.length)} brands and characters, A to Z</div></div></div>
       ${[...groups].map(([L, list]) => `<h3 class="letter" id="L-${L}">${L}</h3><div class="brands">${list.map((b) => `<a class="brand press" href="#/album/${b.id}">${ph(coverOf(b), 'studio')}<div class="cap"><div class="t">${esc(prettyName(b.n))}</div><div class="s">${fmt(b.t)}</div></div></a>`).join('')}</div>`).join('')}
       <div class="az" id="az">${[...groups.keys()].map((L) => `<span data-l="${L}">${L}</span>`).join('')}</div>` : (tree.offline ? emptyState('Brands need a connection', 'Connect to the internet once to load the full catalog.') : '')}
@@ -669,6 +836,7 @@ async function pagePiece(page, r) {
   }
 
   page.innerHTML = topbar({ title: name, back, over: true }) + `
+  <div class="amb" aria-hidden="true">${img(src(im.sm || im.xl), '')}</div>
   <button class="stage" id="stage" aria-label="Open full screen">${img(src(im.xl || im.sm), name, true)}<span class="zoom">${I.expand}</span></button>
   <div class="pad">
     <div class="piece-head"><div class="kicker">${esc(isBara ? 'Baranger Motion' : prettyName(brand?.n || ''))}</div><h1>${esc(name)}</h1></div>
@@ -687,7 +855,7 @@ async function pagePiece(page, r) {
   </div>`;
   $('#stage', page).addEventListener('click', () => openLightbox(imgs, idx));
   const sv = $('#save', page);
-  sv.addEventListener('click', () => { const on = toggleSaved(im); sv.classList.toggle('on', on); sv.innerHTML = `${I.heart} ${on ? 'Saved' : 'Save'}`; });
+  sv.addEventListener('click', () => { haptic(); const on = toggleSaved(im); sv.classList.toggle('on', on); sv.innerHTML = `${I.heart} ${on ? 'Saved' : 'Save'}`; });
   $('#share', page).addEventListener('click', () => share(`${name} · Pollack Advertising Museum`, pieceUrl(im)));
   $('#watch', page)?.addEventListener('click', async () => {
     const ms = (await motionList().catch(() => [])).filter((x) => x.xl || x.sm).sort((a, b) => a.num - b.num);
@@ -785,6 +953,7 @@ async function pageAbout(page) {
   const W = M.welcome, R = M.record_section, H = M.history;
   page.innerHTML = topbar({ title: 'About', back: { href: '#/', label: 'Today' } }) + `<div class="spacer-top"></div>
   <div class="pad">
+    <div class="about-seal">${seal({ id: 'ab' })}</div>
     <h1 class="largetitle">About the museum</h1>
     <p class="lede">The collector, the record, and how to visit</p>
     ${ph(museumImg(W.portrait), 'portrait', M.founder, true)}
