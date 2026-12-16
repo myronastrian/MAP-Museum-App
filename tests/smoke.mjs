@@ -16,6 +16,11 @@ const check = async (hash, selector) => {
 };
 
 await check('', '.hero h1');
+await page.click('[data-tour] >> nth=0');
+await page.waitForSelector('.feed.is-tour .fd-slide img');
+console.log('ok guided tour');
+await page.goBack();
+await page.waitForFunction(() => !document.querySelector('.feed'));
 await check('#/explore', '.colls .coll');
 await page.click('.colls .coll >> nth=1');
 await page.waitForSelector('.cover h1');

@@ -70,6 +70,7 @@ export async function renderBaranger(page, r, ctx) {
     <div class="seg" role="tablist">${[['timeline', 'Timeline'], ['themes', 'Themes'], ['checklist', 'Checklist']].map(([k, l]) => `<button role="tab" data-mode="${k}" class="${state.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="bxBrowse"></div>
     <section class="sec"><div class="sechead"><div><h2>Inside Baranger Studios</h2><div class="sub">The story in six parts</div></div></div>
+      ${ctx.canSpeak ? `<button class="pill ghost listen" id="bxListen" data-label="Listen to the story">${I.headphones} Listen to the story</button>` : ''}
       <div class="bx-chapters">${B.chapters.map((c) => `<article class="bx-chapter"><div class="kicker">${esc(c.eyebrow)}</div><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></article>`).join('')}</div>
     </section>
     <section class="sec"><div class="label" style="margin-top:0">Sources</div>
@@ -104,6 +105,7 @@ export async function renderBaranger(page, r, ctx) {
   }
   stage.addEventListener('click', () => { if (order.length) openLightbox(order, hi); });
   page.querySelector('#theater').addEventListener('click', () => ctx.openTheater());
+  ctx.bindListen?.(page.querySelector('#bxListen'), () => [B.intro, ...B.chapters.map((c) => `${c.title}. ${c.body}`)].join(' '), 'The Baranger story');
 
   const browse = page.querySelector('#bxBrowse');
   const card = (p) => `<a class="bx-card press" href="${pieceHref(p)}">${ph(src(p.sm || p.sq), 'studio', p.name)}<div class="cap"><div class="t">${esc(p.name)}</div><div class="s"><em>${esc(p.model)}</em> ${p.year || ''}</div></div></a>`;

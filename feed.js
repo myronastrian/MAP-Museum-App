@@ -1,4 +1,5 @@
-/* Full-screen vertical feeds: the Baranger Theater and Wander the Museum */
+/* Full-screen vertical feeds: the Baranger Theater, Wander the Museum and guided tours */
+import { canSpeak, speak, stop as stopSpeech } from './guide.js';
 
 let F = null; // the open feed
 
@@ -9,6 +10,8 @@ export function closeFeed(silent) {
   const f = F;
   F = null;
   clearTimeout(f.timer);
+  clearTimeout(f.advance);
+  if (f.listen) stopSpeech(true);
   f.io?.disconnect();
   document.body.classList.remove('locked');
   if (silent) f.el.remove();
@@ -18,7 +21,8 @@ export function closeFeed(silent) {
 addEventListener('popstate', () => { if (F && !history.state?.feed) closeFeed(); });
 
 /**
- * opts: { skin: 'theater' | 'wander', items, start, title, more: async () => items[], onClose }
+ * opts: { skin: 'theater' | 'wander', items, start, title, more: async () => items[], onClose,
+ *         tour: bool (numbered stops), narrate: (im, i) => text, listen: start with the audio guide on, onLast }
  * ctx:  { src, esc, parseTitle, pieceHref, isSaved, toggleSaved, share, pieceUrl, markSeen, describe, I }
  */
 export function openFeed(opts, ctx) {
@@ -26,8 +30,9 @@ export function openFeed(opts, ctx) {
   const { esc, I } = ctx;
   const skin = opts.skin || 'wander';
   const theater = skin === 'theater';
+  const narrates = !!opts.narrate && canSpeak;
   const el = document.createElement('div');
-  el.className = `feed skin-${skin}`;
+  el.className = `feed skin-${skin}${opts.tour ? ' is-tour' : ''}`;
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', opts.title || 'Feed');
   el.innerHTML = `
@@ -35,20 +40,24 @@ export function openFeed(opts, ctx) {
     <div class="fd-top">
       <button class="fd-btn" data-act="close" aria-label="Close">${I.close}</button>
       <div class="fd-title">${theater ? `<span class="marquee"><i></i>${esc(opts.title || 'Baranger Theater')}<i></i></span>` : esc(opts.title || '')}</div>
-      ${theater ? `<button class="fd-btn" data-act="auto" aria-label="Pause autoplay">${PAUSE}</button>` : '<span class="fd-btn ghost"></span>'}
+      ${theater ? `<button class="fd-btn" data-act="auto" aria-label="Pause autoplay">${PAUSE}</button>` : narrates ? `<button class="fd-btn listen" data-act="listen" aria-label="Audio guide">${HEAD}</button>` : '<span class="fd-btn ghost"></span>'}
     </div>
     ${theater ? '<div class="fd-progress"><i></i></div>' : ''}
     <div class="fd-track"></div>
-    <div class="fd-hint">${theater ? 'Swipe up for the next motion' : 'Swipe up to wander'}</div>`;
+    ${opts.tour ? '<div class="fd-progress tour"><i></i></div>' : ''}
+    <div class="fd-hint">${theater ? 'Swipe up for the next motion' : opts.tour ? (narrates ? 'Listening? Sit back, the tour moves on its own' : 'Swipe up for the next stop') : 'Swipe up to wander'}</div>`;
   document.body.appendChild(el);
   document.body.classList.add('locked');
   history.pushState({ feed: true }, '', location.href);
 
-  F = { el, items: [], idx: -1, auto: theater && !matchMedia('(prefers-reduced-motion: reduce)').matches, timer: null, loading: false, onClose: opts.onClose };
+  F = { el, items: [], idx: -1, auto: theater && !matchMedia('(prefers-reduced-motion: reduce)').matches, timer: null, advance: null, listen: narrates && !!opts.listen, loading: false, onClose: opts.onClose };
   const f = F;
   const track = el.querySelector('.fd-track');
   const autoBtn = el.querySelector('[data-act="auto"]');
   if (autoBtn && !f.auto) autoBtn.innerHTML = PLAY;
+  const listenBtn = el.querySelector('[data-act="listen"]');
+  const paintListen = () => { if (listenBtn) { listenBtn.classList.toggle('on', f.listen); listenBtn.setAttribute('aria-pressed', String(f.listen)); } el.classList.toggle('listening', f.listen); };
+  paintListen();
 
   const slideHTML = (im, i) => {
     const d = ctx.describe(im);
@@ -56,7 +65,7 @@ export function openFeed(opts, ctx) {
       <div class="fd-bg"></div>
       <div class="fd-stage">${theater ? '<div class="fd-bulbs"></div><div class="fd-spot"></div>' : ''}<img alt="${esc(d.name)}" draggable="false"></div>
       <div class="fd-info">
-        ${theater ? `<div class="fd-plaque">${d.model ? `<b>${esc(d.model)}</b>` : ''}${d.year ? `<span>${d.year}</span>` : ''}</div>` : `<div class="fd-kicker">${esc(d.kicker || '')}</div>`}
+        ${theater ? `<div class="fd-plaque">${d.model ? `<b>${esc(d.model)}</b>` : ''}${d.year ? `<span>${d.year}</span>` : ''}</div>` : `<div class="fd-kicker">${opts.tour ? `<b class="fd-stop">Stop ${i + 1}</b>` : ''}${esc(d.kicker || '')}</div>`}
         <h2>${esc(d.name)}</h2>
         ${d.meta ? `<div class="fd-meta">${esc(d.meta)}</div>` : ''}
         ${d.chips?.length ? `<div class="fd-chips">${d.chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
@@ -111,11 +120,37 @@ export function openFeed(opts, ctx) {
     ctx.markSeen(f.items[i]);
     if (i > 0) el.classList.add('moved');
     schedule();
+    const tp = el.querySelector('.fd-progress.tour i');
+    if (tp) tp.style.transform = `scaleX(${(i + 1) / f.items.length})`;
+    narrate();
+    if (i === f.items.length - 1 && !opts.more) opts.onLast?.();
     if (opts.more && !f.loading && i >= f.items.length - 4) {
       f.loading = true;
       try { append(await opts.more()); } catch {}
       f.loading = false;
     }
+  };
+
+  // audio guide: read each stop, then move on by itself
+  function narrate() {
+    clearTimeout(f.advance);
+    if (!f.listen) return;
+    const i = f.idx, im = f.items[i];
+    const text = im && opts.narrate(im, i);
+    if (!text) return;
+    speak(text, {
+      label: ctx.describe(im).name,
+      onend: (done) => {
+        if (!done || F !== f || !f.listen || f.idx !== i) return;
+        if (i < f.items.length - 1) f.advance = setTimeout(() => { if (F === f && f.listen && f.idx === i) go(i + 1); }, 1100);
+        else if (opts.tour) { f.listen = false; paintListen(); flash(DONE); }
+      },
+    });
+  }
+  const setListen = (on) => {
+    f.listen = on;
+    paintListen();
+    if (on) narrate(); else { clearTimeout(f.advance); stopSpeech(true); }
   };
 
   f.io = new IntersectionObserver((entries) => {
@@ -183,6 +218,7 @@ export function openFeed(opts, ctx) {
     const act = b.dataset.act;
     if (act === 'close') history.back();
     else if (act === 'auto') setAuto(!f.auto);
+    else if (act === 'listen') setListen(!f.listen);
     else if (act === 'save' && im) { toggleSave(im); if (ctx.isSaved(im.id)) burst(b.getBoundingClientRect().left + 22, b.getBoundingClientRect().top); }
     else if (act === 'share' && im) ctx.share(`${ctx.describe(im).name} · Pollack Advertising Museum`, ctx.pieceUrl(im));
     else if (act === 'info' && im) { const h = ctx.pieceHref(im); history.back(); setTimeout(() => { if (location.hash !== h) location.hash = h; }, 80); }
@@ -197,5 +233,7 @@ export function openFeed(opts, ctx) {
 }
 
 const DWELL = 6500;
+const HEAD = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21H8v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2.5a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg>';
+const DONE = '<svg viewBox="0 0 24 24"><path d="m9 16.2-4.2-4.2-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.1v13.8a.6.6 0 0 0 .9.5l10.8-6.9a.6.6 0 0 0 0-1L8.9 4.6a.6.6 0 0 0-.9.5z"/></svg>';

@@ -3,6 +3,8 @@ import { renderBaranger, parseBaranger, themeOf } from './baranger.js';
 import { openFeed, closeFeed, feedOpen } from './feed.js';
 import { renderPlay } from './play.js';
 import { seal } from './brand.js';
+import { STORIES, TOURS, storyFor } from './stories.js';
+import { canSpeak, speak, stop as stopSpeech, speakingLabel, spokenDims } from './guide.js';
 
 const M = window.MUSEUM;
 const $ = (s, el = document) => el.querySelector(s);
@@ -38,6 +40,8 @@ const I = {
   star: '<svg viewBox="0 0 24 24"><path d="m12 2 2.9 6.9 7.1.6-5.4 4.7 1.6 7.3L12 17.7 5.8 21.5l1.6-7.3L2 9.5l7.1-.6z"/></svg>',
   gem: '<svg viewBox="0 0 24 24"><path d="M7 3h10l4 5.5L12 21 3 8.5zm1.1 2L5.9 8h3.3l1.4-3zm5.3 0 1.4 3h3.3l-2.2-3zm-2.4.4L9.6 8h4.8zM5.8 10l5 6.9L9.2 10zm5.4 0 .8 6.5.8-6.5zm3.6 0-1.6 6.9 5-6.9z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.1v13.8a.6.6 0 0 0 .9.5l10.8-6.9a.6.6 0 0 0 0-1L8.9 4.6a.6.6 0 0 0-.9.5z"/></svg>',
+  headphones: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6.5A2.5 2.5 0 0 0 5.5 21H8v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2.5a2.5 2.5 0 0 0 2.5-2.5V12a9 9 0 0 0-9-9z"/></svg>',
+  route: '<svg viewBox="0 0 24 24"><path d="M6 3a3 3 0 0 1 1 5.8V13a3 3 0 0 0 3 3h4a5 5 0 0 1 5 5h-2a3 3 0 0 0-3-3h-4a5 5 0 0 1-5-5V8.8A3 3 0 0 1 6 3zm12 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>',
   theater: '<svg viewBox="0 0 24 24"><path d="M2 3h20v2c-2.5 0-3.5 2-3.5 6.5S20 19 22 21h-7c1-2 1.5-5 1.5-8S16 6 12 5c-4 1-4.5 5-4.5 8S8 19 9 21H2c2-2 3.5-5 3.5-9.5S4.5 5 2 5z"/></svg>',
 };
 
@@ -199,10 +203,91 @@ function passport() {
     { name: 'Opening night', how: 'See 25 Baranger motions', on: p.models >= 25, icon: I.gem },
     { name: 'Full house', how: 'See every Baranger motion', on: p.models >= 140, icon: I.trophy },
     { name: 'Quiz whiz', how: 'Score 8 or more in a game', on: topScore >= 8, icon: I.check },
+    { name: 'Tour guide', how: 'Finish a guided tour', on: toursDone().length >= 1, icon: I.headphones },
+    { name: 'Docent', how: 'Finish every guided tour', on: TOURS.every((t) => toursDone().includes(t.id)), icon: I.route },
   ];
   return p;
 }
 const isSeenModel = (m) => seenModels.has(m);
+const toursDone = () => store.get('map.tours', []);
+
+/* ---------- stories, audio guide, tours ---------- */
+const storyOfAlbum = (id) => { const b = id && tree?.albums[id] ? brandOf(id) : null; return b ? storyFor(b.n) : null; };
+let nameIndex = null;
+const albumByName = (n) => {
+  if (!nameIndex) { nameIndex = new Map(); for (const [id, a] of Object.entries(tree.albums)) if (!nameIndex.has(a.n)) nameIndex.set(a.n, Number(id)); }
+  return nameIndex.get(n) || null;
+};
+// every piece in an album, including its sub-albums
+async function piecesOf(id) {
+  const a = tree.albums[id];
+  if (!a) return [];
+  const out = a.i > 0 ? await loadAlbum(id).catch(() => []) : [];
+  for (const c of a.c || []) out.push(...await piecesOf(c));
+  return out.filter((im) => im.xl || im.sm);
+}
+const shuffle = (arr, rnd = Math.random) => arr.map((v) => [rnd(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+function narration(im, { story = true } = {}) {
+  const t = parseTitle(im.t);
+  if (t.model) {
+    return `${t.name}. Baranger motion ${t.model.replace(/-/g, ' ')}${t.year ? `, from ${t.year}` : ''}. One of the ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers. A small motor inside sets the figures moving in a gentle loop.`;
+  }
+  const brand = prettyName(brandOf(im.a)?.n || '');
+  const parts = [`${t.name}.`];
+  if (brand && !norm(t.name).includes(norm(brand))) parts.push(`From ${brand}.`);
+  if (t.year) parts.push(`From around ${t.year}.`);
+  if (t.dims) parts.push(`It measures ${spokenDims(t.dims)}.`);
+  const st = story && storyOfAlbum(im.a);
+  if (st) parts.push(st.body);
+  return parts.join(' ');
+}
+// a Listen button that toggles the audio guide for one piece of text
+function bindListen(btn, getText, label) {
+  if (!btn) return;
+  const paint = (on) => { btn.classList.toggle('on', on); btn.innerHTML = `${I.headphones} ${on ? 'Stop' : btn.dataset.label || 'Listen'}`; };
+  paint(speakingLabel() === label);
+  btn.addEventListener('click', () => {
+    haptic();
+    if (speakingLabel() === label) { stopSpeech(); return; }
+    if (speak(getText(), { label, onend: () => { if (btn.isConnected) paint(false); } })) paint(true);
+  });
+}
+function storyCard(st, brandName) {
+  return `<section class="story rv-me">
+    <div class="kicker">The story</div>
+    <h2>${esc(st.line)}</h2>
+    <p>${esc(st.body)}</p>
+    <dl class="st-facts"><div><dt>Icon</dt><dd>${esc(st.mascot)}</dd></div><div><dt>Home</dt><dd>${esc(st.home)}</dd></div>${st.since ? `<div><dt>Since</dt><dd>${st.since}</dd></div>` : ''}</dl>
+    ${canSpeak ? `<button class="pill ghost listen" id="listenStory" data-label="Listen to the story">${I.headphones} Listen to the story</button>` : ''}
+  </section>`;
+}
+function tourInfo(t) {
+  if (t.root) {
+    const id = tree.roots.find((r) => t.root.test(tree.albums[r].n));
+    return id ? { ids: [id], cover: coverOf(tree.albums[id]), stops: Math.min(16, tree.albums[id].t) } : null;
+  }
+  const ids = t.brands.map(albumByName).filter((id) => id && tree.albums[id].t > 0);
+  return ids.length >= 3 ? { ids, cover: coverOf(tree.albums[ids[0]]), stops: ids.length * 2 } : null;
+}
+async function openTour(id, listen = canSpeak) {
+  const t = TOURS.find((x) => x.id === id);
+  const info = t && tourInfo(t);
+  if (!info) return;
+  let items = [];
+  if (t.root) items = shuffle(await piecesOf(info.ids[0])).slice(0, 16);
+  else for (const aid of info.ids) items.push(...shuffle(await piecesOf(aid)).slice(0, 2));
+  if (!items.length) { toast(navigator.onLine ? 'The tour could not be loaded' : 'Connect once to take this tour'); return; }
+  const firstOfBrand = (im, i) => { const b = brandOf(im.a)?.id; return items.findIndex((x) => brandOf(x.a)?.id === b) === i; };
+  openFeed({
+    skin: 'wander', tour: true, items, title: t.name, listen,
+    narrate: (im, i) => `${i === 0 ? `${t.intro} ` : ''}Stop ${i + 1}. ${narration(im, { story: firstOfBrand(im, i) })}${i === items.length - 1 ? ' That’s the end of the tour. Thanks for visiting.' : ''}`,
+    onLast: () => {
+      const done = toursDone();
+      if (!done.includes(t.id)) { store.set('map.tours', [...done, t.id]); setTimeout(() => toast(`Tour complete: ${t.name}`), 600); }
+      $$(`[data-tour="${t.id}"]`).forEach((n) => n.classList.add('done'));
+    },
+  }, feedCtx());
+}
 
 let offlineAlbums = store.get('map.offline', {});
 async function saveAlbumOffline(id, imgs, onProgress) {
@@ -526,6 +611,8 @@ async function pageHome(page) {
   const shelfMotions = motions.slice().sort(() => rnd() - 0.5).slice(0, 10);
   const topBrands = brands.slice().sort((a, b) => b.t - a.t).slice(0, 14);
   const slotId = tree.roots.find((id) => /slot/i.test(tree.albums[id].n));
+  const tours = TOURS.map((t) => ({ t, info: tourInfo(t) })).filter((x) => x.info);
+  const mascots = shuffle(Object.keys(STORIES).map((n) => ({ n, id: albumByName(n), st: STORIES[n] })).filter((x) => x.id && tree.albums[x.id].t > 0), seeded(today() + 3)).slice(0, 12);
   let slots = [];
   try { slots = slotId && tree.albums[slotId].i ? (await loadAlbum(slotId)).slice().sort(() => rnd() - 0.5).slice(0, 10) : []; } catch {}
 
@@ -572,6 +659,13 @@ async function pageHome(page) {
       <a class="playstrip press" href="#/play"><span class="ic">${I.star}</span><div class="grow"><b>Games and your passport</b><span>Guess the Year, Name That Brand, badges</span></div>${I.chev}</a>
     </section>
 
+    ${tours.length ? `<section class="sec">
+      <div class="sechead"><div><h2>Guided tours</h2><div class="sub">${canSpeak ? 'Put on headphones. Each tour talks you through the pieces.' : 'Curated walks through the collection'}</div></div></div>
+      <div class="shelf tours">${tours.map(({ t, info }, k) => `<button class="tour-card press tilt ${toursDone().includes(t.id) ? 'done' : ''}" data-tour="${t.id}">${ph(info.cover, '', '')}
+        <span class="tc-num">0${k + 1}</span><span class="tc-done">${I.check} Completed</span>
+        <div class="cap"><span class="k">${canSpeak ? `${I.headphones} Audio tour` : 'Tour'} · ${info.stops} stops</span><b>${esc(t.name)}</b><span>${esc(t.blurb)}</span></div></button>`).join('')}</div>
+    </section>` : ''}
+
     <section class="sec">
       <div class="sechead"><div><h2>Object of the day</h2><div class="sub">A new piece every day. Shuffle for more.</div></div></div>
       <div class="daily" id="daily"><a class="ph studio" href="#/explore"></a><div class="row2"><div class="grow"><div class="t">&nbsp;</div><div class="s">&nbsp;</div></div><button class="shuffle" aria-label="Show another piece">${I.shuffle}</button></div></div>
@@ -580,6 +674,11 @@ async function pageHome(page) {
     ${topBrands.length ? `<section class="sec">
       <div class="sechead"><div><h2>Famous faces</h2><div class="sub">The biggest brands in the collection</div></div><a href="#/explore">All ${fmt(brands.length)}</a></div>
       <div class="shelf">${topBrands.map((b) => `<a class="brand-tile press" href="#/album/${b.id}">${ph(coverOf(b), 'studio', '')}<div class="cap"><div class="t">${esc(prettyName(b.n))}</div><div class="s">${fmt(b.t)} pieces</div></div></a>`).join('')}</div>
+    </section>` : ''}
+
+    ${mascots.length ? `<section class="sec">
+      <div class="sechead"><div><h2>Meet the mascots</h2><div class="sub">The stories behind the faces</div></div></div>
+      <div class="shelf">${mascots.map((x) => `<a class="mascot-tile press" href="#/album/${x.id}">${ph(coverOf(tree.albums[x.id]), 'studio', '')}<div class="cap"><div class="k">${esc(prettyName(tree.albums[x.id].n))}</div><div class="t">${esc(x.st.mascot)}</div><div class="s">${esc(x.st.line)}</div></div></a>`).join('')}</div>
     </section>` : ''}
 
     <section class="sec"><button class="fact press tilt" id="fact"><div class="k">Did you know</div><p></p><div class="more">Tap for another</div></button></section>
@@ -608,6 +707,7 @@ async function pageHome(page) {
   if (heroSlides.length > 1) heroCarousel(page, heroSlides);
   $('#homeTheater', page)?.addEventListener('click', () => openTheater());
   $('#homeWander', page)?.addEventListener('click', () => openWander());
+  $$('[data-tour]', page).forEach((b) => b.addEventListener('click', () => { haptic(); openTour(b.dataset.tour); }));
   page.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#/about'; });
   $$('#rooms [data-i]', page).forEach((b) => b.addEventListener('click', () =>
     openLightbox(M.gallery.map((f, i) => ({ id: `g${i}`, t: 'Inside the Pollack Advertising Museum', xl: museumImg(f), local: true })), Number(b.dataset.i))));
@@ -766,6 +866,7 @@ async function pageAlbum(page, r) {
   if (a.i > 0) { try { imgs = await loadAlbum(id); } catch { imgs = null; } }
 
   const isRoot = !a.p;
+  const story = storyFor(a.n);
   page.innerHTML = topbar({ title, back, over: true, right: imgs?.length ? `<button class="roundbtn" id="shareAlbum" aria-label="Share">${I.share}</button>` : '' }) + `
   <section class="cover">${ph(coverOf(a), 'studio', title, true)}
     <div class="copy"><div class="kicker">${esc(isRoot ? 'Collection' : prettyName(rootOf(id)?.n || ''))}</div><h1>${esc(title)}</h1>
@@ -776,12 +877,14 @@ async function pageAlbum(page, r) {
       <button class="pill" id="viewall">${I.expand} View all</button>
       <button class="pill ghost" id="offline">${offlineAlbums[id] ? `${I.check} Saved offline` : `${I.down} Save offline`}</button>
     </div>` : '<div style="height:18px"></div>'}
+    ${story ? storyCard(story, title) : ''}
     ${kids.length ? `<div class="brands" style="padding-right:0">${kids.map((k) => `<a class="brand press" href="#/album/${k.id}">${ph(coverOf(k), 'studio')}<div class="cap"><div class="t">${esc(prettyName(k.n))}</div><div class="s">${fmt(k.t)}</div></div></a>`).join('')}</div>` : ''}
     ${imgs === null ? emptyState('Photos unavailable', 'Connect to the internet to see this album.') : ''}
     ${imgs?.length ? `${kids.length ? '<div class="label">Pieces</div>' : ''}<div class="wall">${imgs.map((im) => pieceCard(im)).join('')}</div>` : ''}
     ${footer()}
   </div>`;
 
+  if (story) bindListen($('#listenStory', page), () => `${title}. ${story.line}. ${story.body}`, `The story of ${title}`);
   if (imgs?.length) {
     $('#viewall', page).addEventListener('click', () => openLightbox(imgs, 0));
     $('#shareAlbum', page)?.addEventListener('click', () => share(`${title} · Pollack Advertising Museum`, location.href));
@@ -828,6 +931,7 @@ async function pagePiece(page, r) {
   const more = related.slice(Math.max(0, idx - 3)).concat(related.slice(0, Math.max(0, idx - 3))).slice(0, 12);
   const sameYear = isBara && year ? imgs.filter((x) => x.id !== im.id && parseTitle(x.t).year === year) : [];
   markSeen(im);
+  const story = !isBara ? storyOfAlbum(aId) : null;
   let prevM = null, nextM = null, themes = [];
   if (isBara) {
     const ms = (await motionList().catch(() => [])).slice().sort((a, b) => a.num - b.num || a.model.localeCompare(b.model));
@@ -845,7 +949,9 @@ async function pagePiece(page, r) {
       <button class="pill ghost ${isSaved(im.id) ? 'on' : ''}" id="save">${I.heart} ${isSaved(im.id) ? 'Saved' : 'Save'}</button>
       <button class="pill ghost" id="share">${I.share} Share</button>
       ${isBara ? `<button class="pill ghost" id="watch">${I.play} Theater</button>` : `<button class="pill ghost" id="wander">${I.shuffle} Wander</button>`}
+      ${canSpeak ? `<button class="pill ghost" id="listen" data-label="Listen">${I.headphones} Listen</button>` : ''}
     </div>
+    ${story && brand ? `<a class="story mini press" href="#/album/${brand.id}"><div class="kicker">About ${esc(prettyName(brand.n))}</div><b>${esc(story.line)}</b><p>${esc(story.body.split(/(?<=\.)\s/)[0])}</p><span class="more">Read the story ${I.chev}</span></a>` : ''}
     ${isBara && themes.length ? `<div class="chips">${themes.map((t) => `<a class="chip" href="#/baranger?view=themes&theme=${t}">${esc(themeName(t))}</a>`).join('')}</div>` : ''}
     ${isBara ? `<p class="prose" style="margin-top:20px"><span style="color:var(--text-2);font-size:15px;line-height:1.5">One of ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers, never sold. Each ran on a small electric motor in a repeating loop.</span></p>` : ''}
     ${prevM || nextM ? `<nav class="mnav">${prevM ? `<a class="press" href="${pieceHref(prevM)}"><span>${I.back} ${esc(prevM.model)}</span><b>${esc(prevM.name)}</b></a>` : '<span></span>'}${nextM ? `<a class="press nx" href="${pieceHref(nextM)}"><span>${esc(nextM.model)} ${I.chev}</span><b>${esc(nextM.name)}</b></a>` : '<span></span>'}</nav>` : ''}
@@ -863,11 +969,12 @@ async function pagePiece(page, r) {
     openTheater({ list: ms, start: Math.max(0, k) });
   });
   $('#wander', page)?.addEventListener('click', () => openWander());
+  bindListen($('#listen', page), () => narration(im), name);
 }
 
 /* ---------- Baranger ---------- */
 function pageBaranger(page, r) {
-  return renderBaranger(page, r, { tree, loadAlbum, src, esc, fmt, img, ph, topbar, openLightbox, wireImages, I, toast, pieceHref, isSeenModel, openTheater, setKey: (k) => { current.key = k; } });
+  return renderBaranger(page, r, { tree, loadAlbum, src, esc, fmt, img, ph, topbar, openLightbox, wireImages, I, toast, pieceHref, isSeenModel, openTheater, canSpeak, bindListen, setKey: (k) => { current.key = k; } });
 }
 
 /* ---------- shared: motions, theater, wander ---------- */

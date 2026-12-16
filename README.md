@@ -11,6 +11,9 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 - **Baranger Theater**: a full-screen velvet theater with marquee lights that plays every motion one after another. Swipe up for the next, tap to pause, double-tap to save. Play any year or theme from the Baranger tab.
 - **Wander**: an endless full-screen stroll through random pieces from the whole collection.
 - **Play**: two ten-round games (Guess the Year for Baranger motions, Name That Brand for the advertising pieces) with personal bests.
+- **Guided tours**: narrated audio tours (Mascot Legends, Behind the Bar, Whiskey Row, Coin-Op Corner). Put on headphones and the app talks you through each stop and moves on by itself.
+- **Brand stories**: the history behind 35 famous brands and mascots, on their brand pages and pieces, plus a Meet the Mascots shelf on Today.
+- **Audio guide**: tap Listen on any piece, brand story or the Baranger story to hear it read aloud, with a floating player to stop it.
 - **Passport**: every piece you open is stamped. See how many pieces, brands and Baranger motions you've discovered and earn badges.
 - **Saved**: favorites, albums saved for offline, and your passport summary.
 - **About**: welcome letter, the Guinness record, a timeline, visiting info and press.
@@ -28,7 +31,9 @@ No framework and no build step: plain HTML, CSS and ES modules, so it loads fast
 | `content.js` | Museum copy (welcome text, history, press, Baranger story and themes). Edit this to change wording |
 | `brand.js` | The MAP seal and the launch intro markup |
 | `baranger.js` | The Baranger Motions section and the parser for titles like `Alice in Wonderland M-111, 1945` |
-| `feed.js` | Full-screen vertical feeds: the Baranger Theater and Wander |
+| `feed.js` | Full-screen vertical feeds: the Baranger Theater, Wander and guided tours |
+| `stories.js` | Brand and mascot stories, and the guided tour lineups. Edit this to add stories or tours |
+| `guide.js` | The audio guide (reads text aloud with the device's voices) |
 | `play.js` | The Play tab: games and the passport |
 | `styles.css` | All styling, light and dark |
 | `sw.js` | Service worker (offline + image cache) |
