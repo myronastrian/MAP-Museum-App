@@ -1,12 +1,12 @@
 /* Pollack Advertising Museum service worker */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `map-shell-${VERSION}`;
 const DATA = 'map-data';
 const IMG = 'map-img';
 const MAX_IMG = 900;
 
 const SHELL_FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'brand.js', 'baranger.js', 'feed.js', 'play.js', 'content.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'brand.js', 'baranger.js', 'feed.js', 'play.js', 'stories.js', 'guide.js', 'content.js', 'manifest.webmanifest',
   'fonts/instrument-serif.woff2', 'fonts/instrument-serif-italic.woff2', 'favicon.png', 'apple-touch-icon.png',
   'icons/icon-192.png', 'icons/icon-512.png',
   'data/tree.json',
