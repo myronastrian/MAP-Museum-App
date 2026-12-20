@@ -1107,3 +1107,23 @@ html { touch-action: manipulation; }
 .count-note { margin: -6px 0 14px; font-size: 14px; }
 .row .ph.noclip { display: grid; place-items: center; background: var(--card-2); }
 .row .ph.noclip svg { width: 20px; height: 20px; fill: var(--text-3); }
+
+/* long lists: let the browser skip work for what's offscreen */
+#browse .brands { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+.wall > a { content-visibility: auto; contain-intrinsic-size: auto 230px; }
+.more-btn { display: flex; margin: 20px auto 0; }
+
+.sugg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -6px 0 18px; }
+.sugg[hidden] { display: none; }
+.sugg-k { font-size: 13px; font-weight: 600; color: var(--text-3); margin-right: 2px; }
+
+.sheet.welcome { text-align: left; }
+.wl-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(227,180,92,0.14); margin-bottom: 14px; }
+.wl-ic svg { width: 28px; height: 28px; fill: var(--gold); }
+.sheet.welcome h3 { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.05; margin: 6px 0 10px; }
+.sheet.welcome p { font-size: calc(16px * var(--ts, 1)); line-height: 1.5; min-height: 4.5em; }
+.wl-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 18px; }
+.wl-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.2); transition: width 0.3s var(--ease), background 0.3s; }
+.wl-dots i.on { width: 20px; background: var(--gold); }
+.wl-skip { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 16px; color: var(--text-2); font-size: 15px; font-weight: 600; }
+.wl-skip[hidden] { display: none; }

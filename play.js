@@ -135,7 +135,7 @@ function brandGame(ctx) {
         const name = ctx.prettyName(b.n);
         const opts = new Set([name]);
         while (opts.size < 4) opts.add(ctx.prettyName(brands[Math.floor(Math.random() * brands.length)].n));
-        const options = [...opts].sort(() => Math.random() - 0.5);
+        const options = window.mapShuffle([...opts]);
         const t = ctx.parseTitle(im.t);
         return {
           photo: ctx.src(im.xl || im.sm), thumb: ctx.src(im.sm || im.sq),
@@ -246,7 +246,7 @@ async function quiz(page, ctx, game) {
     </div>`;
     if (score >= 7) sparkle(board.querySelector('.q-end'), 26);
     board.querySelector('#again').addEventListener('click', () => quiz(page, ctx, game));
-    board.querySelector('#shareScore').addEventListener('click', () => ctx.share(`I scored ${score}/${ROUNDS} on ${game.title} at the Pollack Advertising Museum. Can you beat me?`, ctx.appLink(`#/play/${game.key}`)));
+    board.querySelector('#shareScore').addEventListener('click', () => ctx.share(`${game.title} · ${score}/${ROUNDS} · ${rank}\n${dots.map((d) => (d.classList.contains('right') ? '🟨' : '⬛')).join('')}\nPlay at the Pollack Advertising Museum app. Can you beat me?`, ctx.appLink(`#/play/${game.key}`)));
   };
 
   board.innerHTML = '<div class="q-loading"><div class="spinner"></div></div>';

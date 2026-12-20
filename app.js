@@ -263,7 +263,13 @@ async function piecesOf(id) {
   for (const c of a.c || []) out.push(...await piecesOf(c));
   return out.filter((im) => im.xl || im.sm);
 }
-const shuffle = (arr, rnd = Math.random) => arr.map((v) => [rnd(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+// Fisher–Yates: every order equally likely
+function shuffle(arr, rnd = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+window.mapShuffle = shuffle;
 function narration(im, { story = true } = {}) {
   const t = parseTitle(im.t);
   if (t.model) {
@@ -701,14 +707,14 @@ async function pageHome(page) {
   const heroPick = motions.length ? motions[Math.floor(rnd() * motions.length)] : null;
   const heroT = heroPick ? parseTitle(heroPick.t) : null;
   // the hero cycles through a few of today's highlights
-  const heroSlides = heroPick ? [heroPick, ...motions.filter((m) => m !== heroPick && (m.xl || m.sm)).sort(() => rnd() - 0.5).slice(0, 3)] : [];
-  const shelfMotions = motions.slice().sort(() => rnd() - 0.5).slice(0, 10);
+  const heroSlides = heroPick ? [heroPick, ...shuffle(motions.filter((m) => m !== heroPick && (m.xl || m.sm)), rnd).slice(0, 3)] : [];
+  const shelfMotions = shuffle(motions, rnd).slice(0, 10);
   const topBrands = brands.slice().sort((a, b) => b.t - a.t).slice(0, 14);
   const slotId = tree.roots.find((id) => /slot/i.test(tree.albums[id].n));
   const tours = TOURS.map((t) => ({ t, info: tourInfo(t) })).filter((x) => x.info);
   const mascots = shuffle(Object.keys(STORIES).map((n) => ({ n, id: albumByName(n), st: STORIES[n] })).filter((x) => x.id && tree.albums[x.id].t > 0), seeded(today() + 3)).slice(0, 12);
   let slots = [];
-  try { slots = slotId && tree.albums[slotId].i ? (await loadAlbum(slotId)).slice().sort(() => rnd() - 0.5).slice(0, 10) : []; } catch {}
+  try { slots = slotId && tree.albums[slotId].i ? shuffle(await loadAlbum(slotId), rnd).slice(0, 10) : []; } catch {}
 
   page.innerHTML = `
   <a class="hero" href="${heroPick ? pieceHref(heroPick) : '#/explore'}">
@@ -882,6 +888,7 @@ async function pageExplore(page, r) {
   <div class="pad">
     <h1 class="largetitle">Explore</h1>
     <label class="search">${I.search}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Brands, characters, years" value="${esc(q0)}"><button class="x" id="x" aria-label="Clear" ${q0 ? '' : 'hidden'}>×</button></label>
+    <div id="sugg" class="chips sugg" ${q0 ? 'hidden' : ''}>${suggestions()}</div>
     <div id="results"></div>
     <div id="browse">
       <p class="lede count-note">${fmt(tree.total || colls.reduce((n, a) => n + a.t, 0))} pieces photographed so far, from the ${fmt(M.record)} Guinness counted.</p>
@@ -892,13 +899,24 @@ async function pageExplore(page, r) {
     </div>
   </div>`;
 
-  const input = $('#q', page), out = $('#results', page), browse = $('#browse', page), x = $('#x', page);
-  let timer, lastQ = null;
-  const run = async () => {
+  const input = $('#q', page), out = $('#results', page), browse = $('#browse', page), x = $('#x', page), sugg = $('#sugg', page);
+  sugg.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-q]');
+    if (!c) return;
+    input.value = c.dataset.q;
+    rememberSearch(c.dataset.q);
+    run();
+  });
+  // remember a search once you act on it: Enter, or opening a result
+  out.addEventListener('click', (e) => { if (e.target.closest('a')) rememberSearch(input.value.trim()); });
+  let timer, lastQ = null, limit = 120;
+  const run = async (more = false) => {
     const q = input.value.trim();
     x.hidden = !q;
-    if (q === lastQ) return;
+    if (q === lastQ && !more) return;
+    if (q !== lastQ) limit = 120;
     lastQ = q;
+    sugg.hidden = !!q;
     history.replaceState(history.state, '', q ? `#/explore?q=${encodeURIComponent(q)}` : '#/explore');
     current.key = parseHash().key;
     browse.hidden = !!q;
@@ -909,20 +927,33 @@ async function pageExplore(page, r) {
     let pieces = [], failed = false;
     try { pieces = (await loadSearch()).filter((p) => match(p.k)); } catch { failed = true; }
     if (input.value.trim() !== q) return;
-    const shown = pieces.slice(0, 120);
+    const shown = pieces.slice(0, limit);
     out.innerHTML = `
       ${albums.length ? `<div class="label">Brands &amp; collections</div><div class="list">${albums.map(([id, a]) => `<a class="row img" href="${/baranger/i.test(a.n) && !a.p ? '#/baranger' : `#/album/${id}`}">${ph(coverOf(a), 'th studio')}<div class="grow"><div class="t">${esc(prettyName(a.n))}</div><div class="s">${fmt(a.t)} pieces</div></div>${I.chev}</a>`).join('')}</div>` : ''}
       ${shown.length ? `<div class="label">${fmt(pieces.length)} ${pieces.length === 1 ? 'piece' : 'pieces'}${pieces.length > shown.length ? `, showing ${shown.length}` : ''}</div>
         <div class="wall">${shown.map((p) => { const { name, year, model } = parseTitle(p.t); return `<a class="press" href="#/piece/${p.a}/${p.id}">${ph(src(p.sq), 'studio', name)}<div class="cap"><div class="t">${esc(name)}</div><div class="s">${model ? `<em>${esc(model)}</em> ` : ''}${esc(year || prettyName(brandOf(p.a)?.n || ''))}</div></div></a>`; }).join('')}</div>` : ''}
+      ${pieces.length > shown.length ? `<button class="pill ghost more-btn" id="moreRes">Show ${fmt(Math.min(120, pieces.length - shown.length))} more</button>` : ''}
       ${!albums.length && !shown.length ? emptyState(failed ? 'Search needs a connection' : 'No matches', failed ? 'Connect once to download the search index.' : `Nothing found for “${q}”.`, I.search.replace('style="', 'style="width:56px;height:56px;margin:0 auto 14px;display:block;stroke:#2c2c2e;')) : ''}`;
     wireImages(out);
+    $('#moreRes', out)?.addEventListener('click', () => { limit += 120; run(true); });
   };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 150); });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { rememberSearch(input.value.trim()); input.blur(); } });
   x.addEventListener('click', (e) => { e.preventDefault(); input.value = ''; run(); input.focus(); });
   if (q0) await run();
-  loadSearch().catch(() => {});
+  input.addEventListener('focus', () => loadSearch().catch(() => {}), { once: true });
   bindAZ(page);
+}
+const TRY = ['Coca-Cola', 'Mr. Peanut', 'Budweiser', 'Elsie', 'Michelin', 'Santa', '1950'];
+function rememberSearch(q) {
+  if (!q || q.length < 2) return;
+  const list = store.get('map.searches', []).filter((x) => x.toLowerCase() !== q.toLowerCase());
+  store.set('map.searches', [q, ...list].slice(0, 6));
+}
+function suggestions() {
+  const recentQ = store.get('map.searches', []);
+  const list = recentQ.length ? recentQ : TRY;
+  return `<span class="sugg-k">${recentQ.length ? 'Recent' : 'Try'}</span>${list.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}`;
 }
 function bindAZ(page) {
   const az = $('#az', page);
@@ -1043,6 +1074,8 @@ async function pagePiece(page, r) {
   markSeen(im);
   const story = !isBara ? storyOfAlbum(aId) : null;
   let prevM = null, nextM = null, themes = [];
+  let prevP = null, nextP = null;
+  if (!isBara && imgs.length > 1) { prevP = imgs[idx - 1] || null; nextP = imgs[idx + 1] || null; }
   if (isBara) {
     const ms = (await motionList().catch(() => [])).slice().sort((a, b) => a.num - b.num || a.model.localeCompare(b.model));
     const k = ms.findIndex((x) => x.model === model);
@@ -1065,6 +1098,7 @@ async function pagePiece(page, r) {
     ${isBara && themes.length ? `<div class="chips">${themes.map((t) => `<a class="chip" href="#/baranger?view=themes&theme=${t}">${esc(themeName(t))}</a>`).join('')}</div>` : ''}
     ${isBara ? `<p class="prose" style="margin-top:20px"><span style="color:var(--text-2);font-size:15px;line-height:1.5">One of ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers, never sold. Each ran on a small electric motor in a repeating loop.</span></p>` : ''}
     ${prevM || nextM ? `<nav class="mnav">${prevM ? `<a class="press" href="${pieceHref(prevM)}"><span>${I.back} ${esc(prevM.model)}</span><b>${esc(prevM.name)}</b></a>` : '<span></span>'}${nextM ? `<a class="press nx" href="${pieceHref(nextM)}"><span>${esc(nextM.model)} ${I.chev}</span><b>${esc(nextM.name)}</b></a>` : '<span></span>'}</nav>` : ''}
+    ${prevP || nextP ? `<nav class="mnav" aria-label="More from ${esc(prettyName(brand?.n || ''))}">${prevP ? `<a class="press" href="${pieceHref(prevP)}"><span>${I.back} Previous</span><b>${esc(parseTitle(prevP.t).name)}</b></a>` : '<span></span>'}${nextP ? `<a class="press nx" href="${pieceHref(nextP)}"><span>${idx + 2} of ${fmt(imgs.length)} ${I.chev}</span><b>${esc(parseTitle(nextP.t).name)}</b></a>` : '<span></span>'}</nav>` : ''}
     ${sameYear.length ? `<section class="sec"><div class="sechead"><h2>Also from ${year}</h2></div><div class="shelf">${sameYear.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     ${more.length ? `<section class="sec"><div class="sechead"><h2>More ${isBara ? 'motions' : `from ${esc(prettyName(brand?.n || ''))}`}</h2>${isBara ? '<a href="#/baranger">See all</a>' : `<a href="#/album/${aId}">See all</a>`}</div><div class="shelf">${more.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     <p class="foot"><a href="${esc(pieceUrl(im))}" target="_blank" rel="noopener">View on pollackmuseum.com</a></p>
@@ -1119,7 +1153,7 @@ async function openTheater({ list = null, start = 0, title = 'Baranger Theater' 
   if (!items) {
     try { items = (await motionList()).filter((m) => m.xl || m.sm); } catch { items = []; }
     // unseen motions first, in a fresh order each time
-    items = items.slice().sort(() => Math.random() - 0.5).sort((a, b) => isSeenModel(a.model) - isSeenModel(b.model));
+    items = shuffle(items).sort((a, b) => isSeenModel(a.model) - isSeenModel(b.model));
   }
   if (!items.length) { toast(navigator.onLine ? 'The motions could not be loaded' : 'Connect once to load the motions'); return; }
   openFeed({ skin: 'theater', items, start, title }, feedCtx());
@@ -1501,4 +1535,39 @@ if ('serviceWorker' in navigator) {
 route();
 const visits = store.get('map.visits', 0) + 1;
 store.set('map.visits', visits);
-if (visits >= 3) setTimeout(() => showInstallSheet(false), 6000);
+if (!store.get('map.welcomed', false) && !/[?&](nointro|splash)/.test(location.search) && (!navigator.webdriver || /[?&]welcome/.test(location.search))) setTimeout(showWelcome, introDone ? 600 : 2900);
+else if (visits >= 3) setTimeout(() => showInstallSheet(false), 6000);
+
+/* ---------- first-run welcome ---------- */
+function showWelcome() {
+  if (store.get('map.welcomed', false) || lb.open || feedOpen()) return;
+  const cards = [
+    { k: 'Welcome', t: 'The world’s largest collection of advertising statues', b: `${fmt(M.record)} mascots, signs and displays, plus more than 140 of the ${M.baranger.designsMade} animated Baranger window displays ever made. Today has something new every day.`, icon: I.trophy },
+    { k: 'Listen', t: 'Put on headphones', b: 'Guided tours talk you through the collection and move on by themselves. Tap Listen on any piece to hear its story.', icon: I.headphones },
+    { k: 'Collect', t: 'Every piece you open gets a stamp', b: 'Save favorites, earn badges in your passport and test yourself in Play.', icon: I.star },
+  ];
+  if (!isStandalone && isIOS) cards.push({ k: 'Tip', t: 'Keep it on your Home Screen', b: 'In Safari, tap Share, then Add to Home Screen. It opens full screen and works offline.', icon: I.plusbox });
+  let i = 0;
+  closeSheet();
+  document.body.insertAdjacentHTML('beforeend', `<div class="sheet-backdrop"></div>
+    <div class="sheet welcome" role="dialog" aria-modal="true" aria-label="Welcome"><div class="grab"></div>
+      <div class="wl-body"></div>
+      <div class="wl-dots">${cards.map(() => '<i></i>').join('')}</div>
+      <button class="pill" id="wlNext"></button>
+      <button class="wl-skip" id="wlSkip">Skip</button>
+    </div>`);
+  const sheet = $('.sheet.welcome');
+  const done = () => { store.set('map.welcomed', true); store.set('map.installDismissed', true); closeSheet(); };
+  const paint = () => {
+    const c = cards[i];
+    $('.wl-body', sheet).innerHTML = `<span class="wl-ic">${c.icon}</span><div class="kicker">${esc(c.k)}</div><h3>${esc(c.t)}</h3><p>${esc(c.b)}</p>`;
+    $$('.wl-dots i', sheet).forEach((d, k) => d.classList.toggle('on', k === i));
+    $('#wlNext', sheet).textContent = i < cards.length - 1 ? 'Next' : 'Start exploring';
+    $('#wlSkip', sheet).hidden = i === cards.length - 1;
+  };
+  paint();
+  $('#wlNext', sheet).addEventListener('click', () => { haptic(); if (++i >= cards.length) done(); else paint(); });
+  $('#wlSkip', sheet).addEventListener('click', done);
+  $('.sheet-backdrop').addEventListener('click', done);
+  $('#wlNext', sheet).focus({ preventScroll: true });
+}
