@@ -17,7 +17,7 @@ const check = async (hash, selector) => {
 
 await check('', '.hero h1');
 await page.click('[data-tour] >> nth=0');
-await page.waitForSelector('.feed.is-tour .fd-slide img');
+await page.waitForSelector('.feed.is-tour .fd-slide img', { state: 'attached' });
 console.log('ok guided tour');
 await page.goBack();
 await page.waitForFunction(() => !document.querySelector('.feed'));
@@ -39,7 +39,7 @@ console.log('Baranger models parsed:', models);
 if (process.env.CI && !(models >= 50)) errors.push(`only ${models} Baranger models parsed`);
 
 await page.click('#theater');
-await page.waitForSelector('.feed .fd-slide img');
+await page.waitForSelector('.feed .fd-slide img', { state: 'attached' });
 console.log('ok Baranger Theater');
 await page.goBack();
 await page.waitForFunction(() => !document.querySelector('.feed'));

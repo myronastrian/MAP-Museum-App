@@ -176,6 +176,86 @@ export const STORIES = {
     line: 'An Amsterdam brewery goes global',
     body: 'Gerard Adriaan Heineken bought an Amsterdam brewery in 1864. Its green bottle and red star went on to be among the most widely seen beer brands in the world.',
   },
+  Miller: {
+    mascot: 'The Girl in the Moon', home: 'Milwaukee, Wisconsin', since: 1855,
+    line: 'The Champagne of Bottled Beer',
+    body: 'Frederick Miller, a German immigrant, bought the Plank Road Brewery in Milwaukee in 1855. Miller High Life arrived in 1903 in a clear bottle and was soon billed as the Champagne of Bottled Beer. Its logo, a young woman perched on a crescent moon, became one of the most recognizable symbols in American brewing and turned up on trays, signs and lighted displays.',
+  },
+  Falstaff: {
+    mascot: 'Sir John Falstaff', home: 'St. Louis, Missouri',
+    line: 'A jolly knight for a working man’s beer',
+    body: 'Named for Shakespeare’s cheerful, beer-loving knight, Falstaff was one of the great St. Louis beers. The Griesedieck family carried the brand through Prohibition and grew it into one of the best-selling beers in America by the 1950s. Sir John himself, round and smiling, raised his tankard on statues, back-bar figures and signs across the Midwest.',
+  },
+  Drewrys: {
+    mascot: 'The Mountie', home: 'South Bend, Indiana',
+    line: 'The beer with the Mountie on the label',
+    body: 'Drewrys began in Winnipeg, where Edward Drewry ran a brewery in the 1870s, and later found its biggest following brewed in South Bend, Indiana. A Royal Canadian Mounted Police officer on horseback was its trademark, a nod to the brand’s Canadian roots, and the Mountie rode across signs, figures and tap knobs throughout the Great Lakes states.',
+  },
+  Lowenbrau: {
+    mascot: 'The lion', home: 'Munich, Germany',
+    line: 'The lion of Munich',
+    body: 'Löwenbräu, the lion’s brew, is one of Munich’s historic breweries and a fixture of Oktoberfest. Its rampant lion trademark, standing proud on a shield, appeared on steins, signs and back-bar statues wherever the beer was poured. In the 1970s and 80s it was brewed for the American market too, with the slogan Here’s to good friends.',
+  },
+  'Early-Times': {
+    mascot: 'The old Kentucky way', home: 'Louisville, Kentucky', since: 1860,
+    line: 'Whisky made the old-fashioned way',
+    body: 'Early Times takes its name from Early Times Station, the Kentucky settlement where the brand began around 1860, and it leaned on that frontier story in its advertising. It was one of the few whiskies allowed to be sold for medicinal purposes during Prohibition, and later became one of the best-selling whiskies in America. Its displays favored horse-drawn wagons, old-time drivers and nostalgic scenes.',
+  },
+  'Old-Grandad': {
+    mascot: 'Basil Hayden', home: 'Frankfort, Kentucky', since: 1882,
+    line: 'The grandfather on the label',
+    body: 'Old Grand-Dad was named in honor of Basil Hayden, a pioneer Kentucky distiller, by his grandson Raymond B. Hayden in the 1880s. Basil’s portrait, a dignified older gentleman, became the label and the brand’s calling card, reproduced as busts and statues for bars and package stores.',
+  },
+  Courvoisier: {
+    mascot: 'Napoleon', home: 'Jarnac, France',
+    line: 'The brandy of Napoleon',
+    body: 'Courvoisier traces its story to a Paris wine merchant who supplied Napoleon, and the cognac house in Jarnac built its whole image on that link. The silhouette of Napoleon in his famous hat appears on every bottle, and advertising figures of the emperor stood guard in liquor stores and bars around the world.',
+  },
+  Stetson: {
+    mascot: 'The Boss of the Plains', home: 'Philadelphia, Pennsylvania', since: 1865,
+    line: 'The hat that won the West',
+    body: 'John B. Stetson opened his hat company in Philadelphia in 1865 and created the Boss of the Plains, a wide-brimmed hat built for life outdoors. It became the classic cowboy hat. Stetson’s store displays, often a dapper figure modeling the latest brim, helped hat shops sell the look for generations.',
+  },
+  Jockey: {
+    mascot: 'The Jockey boy', home: 'Kenosha, Wisconsin',
+    line: 'The brief that started it all',
+    body: 'Coopers of Kenosha, Wisconsin, introduced the first men’s brief in 1934 and named it the Jockey, after the support worn by athletes. It was such a hit that the company later took the name itself. Department stores displayed it on mannequins and figures, including the little jockey boy who became the brand’s mascot.',
+  },
+  'Hiram-Walker': {
+    mascot: 'Canadian Club', home: 'Walkerville, Ontario', since: 1858,
+    line: 'The man who built a whisky town',
+    body: 'Hiram Walker, an American grocer, opened a distillery across the river from Detroit in 1858 and built a whole company town around it: Walkerville. His Canadian Club whisky became one of the best known in the world. Hiram Walker displays and statues promoted Canadian Club and a long list of cordials and spirits.',
+  },
+  Galliano: {
+    mascot: 'The tall bottle', home: 'Livorno, Italy', since: 1896,
+    line: 'The golden liqueur in the tall bottle',
+    body: 'Arturo Vaccari created Galliano in Tuscany in 1896 and named it after Giuseppe Galliano, an Italian army officer celebrated as a hero of the era. The golden, vanilla-scented liqueur comes in a famously tall bottle, and it became a bar star in the 1970s thanks to the Harvey Wallbanger cocktail.',
+  },
+  'Lone-Star-Beer': {
+    mascot: 'The lone star', home: 'San Antonio, Texas', since: 1884,
+    line: 'The National Beer of Texas',
+    body: 'Lone Star was born in San Antonio in the 1880s, with Adolphus Busch among its founders. After Prohibition it grew into a Texas icon and proudly called itself the National Beer of Texas. Its star and its larger-than-life Texas swagger decorated dance halls, honky-tonks and back bars across the state.',
+  },
+  Rainier: {
+    mascot: 'Mount Rainier', home: 'Seattle, Washington',
+    line: 'The beer of the Pacific Northwest',
+    body: 'Rainier took its name from the snow-capped mountain that looms over Seattle and grew into the signature beer of the Pacific Northwest. It became famous for funny, offbeat advertising, and its red R and mountain logo were everywhere in the region’s taverns, on signs, clocks and figures.',
+  },
+  Corona: {
+    mascot: 'The crown', home: 'Mexico City, Mexico', since: 1925,
+    line: 'A crown for a beer',
+    body: 'Cervecería Modelo began brewing Corona in Mexico City in 1925. Its name means crown in Spanish, and a crown sits on every label. The clear bottle with its painted label became a worldwide favorite, and the lime in the neck became a ritual of its own.',
+  },
+  'Goebel-Beer': {
+    mascot: 'Brewster the rooster', home: 'Detroit, Michigan',
+    line: 'Detroit’s own',
+    body: 'Goebel was one of Detroit’s hometown beers, brewed in the city from the 1870s. In the 1950s it introduced Brewster, a cartoon rooster in a sailor hat who became the brand’s friendly face on television and in bars. Goebel was also a longtime sponsor of the Detroit Tigers.',
+  },
+  'Lord-Calvert': {
+    mascot: 'Men of Distinction', home: 'New York, New York',
+    line: 'For men of distinction',
+    body: 'Lord Calvert was Calvert Distillers’ premium whiskey, named for the Calverts who founded colonial Maryland. In the 1940s it ran one of the most famous ad campaigns of its time, Men of Distinction, with portraits of successful men holding a glass. The campaign made the brand a symbol of polish and success.',
+  },
 };
 
 export const storyFor = (albumName) => STORIES[albumName] || null;

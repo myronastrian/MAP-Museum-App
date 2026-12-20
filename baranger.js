@@ -42,7 +42,7 @@ export async function renderBaranger(page, r, ctx) {
   const perYear = Object.fromEntries(years.map((y) => [y, all.filter((p) => p.year === y).length]));
   const maxYear = Math.max(1, ...Object.values(perYear));
   const state = { mode: r.params.get('view') || 'timeline', year: Number(r.params.get('year')) || null, theme: r.params.get('theme') || null };
-  const order = all.filter((p) => p.xl || p.sm).sort(() => Math.random() - 0.5);
+  const order = window.mapShuffle(all.filter((p) => p.xl || p.sm));
   const R = 44, C = 2 * Math.PI * R;
   const nowLine = (p) => (p ? `Now showing <em>${esc(p.name)}</em> · ${esc(p.model)}${p.year ? `, ${p.year}` : ''}` : '');
 

@@ -47,12 +47,14 @@ const I = {
 
 /* ---------- toast ---------- */
 let toastTimer;
-function toast(msg, ms = 2200) {
+function toast(msg, ms = 2200, onTap = null) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
+  t.classList.toggle('tappable', !!onTap);
+  t.onclick = onTap;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  toastTimer = setTimeout(() => { t.classList.remove('show', 'tappable'); t.onclick = null; }, ms);
 }
 
 /* ---------- data ---------- */
@@ -98,6 +100,9 @@ const base = () => tree?.base || FALLBACK_TREE.base;
 const src = (p) => (!p ? '' : /^https?:/.test(p) ? p : base() + p);
 const museumImg = (f) => M.img + f;
 const pieceUrl = (im) => `${base()}picture.php?/${im.id}/category/${im.a}`;
+// a link into this app (what Share sends), without ?source=homescreen and other launch flags
+const appLink = (hash = location.hash) => `${location.origin}${location.pathname}${hash && hash !== '#' ? hash : ''}`;
+const pieceLink = (im) => appLink(`#/piece/${im.a}/${im.id}`);
 const coverOf = (a) => src(a?.cv || a?.th);
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -122,11 +127,14 @@ function parseTitle(raw) {
   const b = /\bM[\s-]*\d/.test(t) ? parseBaranger(t) : null;
   if (b && (b.year || b.model)) return { name: b.name, dims: '', model: b.model, year: b.year, part: b.part };
   let s = t.replace(/\.(jpe?g|png|gif)$/i, '');
-  if (!/\s/.test(s)) s = s.replace(/[-_]+/g, ' ');
+  if (!/\s/.test(s)) s = s.replace(/--+/g, ' – ').replace(/[-_]+/g, ' ');
+  // gallery leftovers: "Johnnie Walker (2)", "Bostonians Boys (3) 11 x 17 x 10", "copy"
+  s = s.replace(/\s*\(\d{1,2}\)\s*/g, ' ').replace(/\s+copy$/i, '');
   s = s.replace(/\s+/g, ' ').trim();
   let dims = '', year = null;
   const m = s.match(/\s*(\d*\.?\d+)\s*[x×]\s*(\d*\.?\d+)(?:\s*[x×]\s*(\d*\.?\d+))?\s*(?:in\.?|"|inches)?\s*$/i);
-  if (m && m.index > 0) { dims = [m[1], m[2], m[3]].filter(Boolean).join(' × ') + ' in'; s = s.slice(0, m.index).trim(); }
+  const lead0 = (n) => (n[0] === '.' ? `0${n}` : n);
+  if (m && m.index > 0) { dims = [m[1], m[2], m[3]].filter(Boolean).map(lead0).join(' × ') + ' in'; s = s.slice(0, m.index).trim(); }
   const y = s.match(/\b(18[5-9]\d|19\d\d)s?\b/);
   if (y) year = Number(y[1]);
   s = s.replace(/[\s,]+$/, '');
@@ -168,9 +176,33 @@ const store = {
 };
 let saved = store.get('map.saved', []);
 const isSaved = (id) => saved.some((s) => s.id === id);
+// saved pieces keep their photos in a cache the rolling photo cache never trims, so they really work offline
+const photoUrls = (im) => [...new Set([im.sq, im.sm, im.xl].filter(Boolean).map((p) => src(p)))];
+async function keepPhotos(urls, onEach) {
+  if (!('caches' in window)) return;
+  const cache = await caches.open('map-offline');
+  for (const u of urls) {
+    try { if (!(await cache.match(u))) await cache.put(u, await fetch(u, { mode: 'no-cors' })); } catch {}
+    onEach?.();
+  }
+}
+async function dropPhotos(urls) {
+  if (!('caches' in window)) return;
+  const cache = await caches.open('map-offline');
+  await Promise.all(urls.map((u) => cache.delete(u).catch(() => {})));
+}
+const askPersist = () => navigator.storage?.persist?.().catch(() => {});
 function toggleSaved(im) {
-  if (isSaved(im.id)) { saved = saved.filter((s) => s.id !== im.id); toast('Removed from Saved'); }
-  else { saved.unshift({ id: im.id, t: im.t, sq: im.sq, sm: im.sm, xl: im.xl, a: im.a }); toast('Saved'); }
+  if (isSaved(im.id)) {
+    saved = saved.filter((s) => s.id !== im.id);
+    toast('Removed from Saved');
+    dropPhotos(photoUrls(im));
+  } else {
+    saved.unshift({ id: im.id, t: im.t, sq: im.sq, sm: im.sm, xl: im.xl, a: im.a, at: Date.now() });
+    toast('Saved');
+    askPersist();
+    keepPhotos(photoUrls(im));
+  }
   store.set('map.saved', saved);
   return isSaved(im.id);
 }
@@ -179,9 +211,13 @@ const seen = new Set(store.get('map.seen', []));
 const seenModels = new Set(store.get('map.seenModels', []));
 const seenBrands = new Set(store.get('map.seenBrands', []));
 let seenTimer = null;
+let recent = store.get('map.recent', []);
 function markSeen(im) {
   if (!im || im.local || im.id == null) return;
   seen.add(im.id);
+  if (im.a && (im.sm || im.sq || im.xl)) {
+    recent = [{ id: im.id, t: im.t, sq: im.sq, sm: im.sm, xl: im.xl, a: im.a }, ...recent.filter((r) => r.id !== im.id)].slice(0, 24);
+  }
   const t = parseTitle(im.t);
   if (t.model) seenModels.add(t.model);
   else if (im.a && tree?.albums[im.a]) { const b = brandOf(im.a); if (b) seenBrands.add(b.id); }
@@ -190,6 +226,7 @@ function markSeen(im) {
     store.set('map.seen', [...seen].slice(-20000));
     store.set('map.seenModels', [...seenModels]);
     store.set('map.seenBrands', [...seenBrands]);
+    store.set('map.recent', recent);
   }, 400);
 }
 function passport() {
@@ -226,7 +263,13 @@ async function piecesOf(id) {
   for (const c of a.c || []) out.push(...await piecesOf(c));
   return out.filter((im) => im.xl || im.sm);
 }
-const shuffle = (arr, rnd = Math.random) => arr.map((v) => [rnd(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+// Fisher–Yates: every order equally likely
+function shuffle(arr, rnd = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+window.mapShuffle = shuffle;
 function narration(im, { story = true } = {}) {
   const t = parseTitle(im.t);
   if (t.model) {
@@ -291,9 +334,11 @@ async function openTour(id, listen = canSpeak) {
 
 let offlineAlbums = store.get('map.offline', {});
 async function saveAlbumOffline(id, imgs, onProgress) {
+  askPersist();
   const cache = await caches.open('map-offline');
   await cache.add(`data/albums/${id}.json`).catch(() => {});
-  const queue = [...new Set(imgs.map((im) => src(im.sm || im.sq)).filter(Boolean))];
+  // the grid size and the full-screen size, so pieces look sharp offline too
+  const queue = [...new Set(imgs.flatMap((im) => [im.sm || im.sq, im.xl]).filter(Boolean).map((p) => src(p)))];
   const total = queue.length;
   let done = 0;
   const worker = async () => {
@@ -307,6 +352,38 @@ async function saveAlbumOffline(id, imgs, onProgress) {
   offlineAlbums[id] = imgs.length;
   store.set('map.offline', offlineAlbums);
 }
+async function removeAlbumOffline(id) {
+  let imgs = [];
+  try { imgs = await loadAlbum(id); } catch {}
+  const keep = new Set(saved.flatMap(photoUrls));
+  await dropPhotos(imgs.flatMap(photoUrls).filter((u) => !keep.has(u)));
+  await caches.open('map-offline').then((c) => c.delete(`data/albums/${id}.json`)).catch(() => {});
+  delete offlineAlbums[id];
+  store.set('map.offline', offlineAlbums);
+}
+
+/* ---------- photos that fail to load ---------- */
+// pollackmuseum.com sometimes refuses a photo. Hide the broken-image glyph and its alt text,
+// show the MAP seal instead, drop the bad copy from the photo cache and try once more.
+document.addEventListener('error', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLImageElement) || !el.currentSrc && !el.src) return;
+  const u = el.currentSrc || el.src;
+  el.classList.add('broken');
+  el.closest('.ph')?.classList.add('failed');
+  const purge = 'caches' in window ? caches.open('map-img').then((c) => c.delete(u)).catch(() => {}) : Promise.resolve();
+  if (el.dataset.retried || !navigator.onLine || !/^https?:/.test(u)) return;
+  el.dataset.retried = '1';
+  purge.then(() => setTimeout(() => {
+    if (!el.isConnected || (el.currentSrc || el.src) !== u) return;
+    el.removeAttribute('src');
+    el.src = u;
+  }, 1200));
+}, true);
+document.addEventListener('load', (e) => {
+  const el = e.target;
+  if (el instanceof HTMLImageElement && el.classList.contains('broken')) { el.classList.remove('broken'); el.closest('.ph')?.classList.remove('failed'); }
+}, true);
 
 /* ---------- rendering helpers ---------- */
 const img = (url, alt = '', eager = false) => (url ? `<img src="${esc(url)}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">` : '');
@@ -334,6 +411,20 @@ function pieceCard(im, cls = '') {
 function emptyState(title, body, icon = I.star) {
   return `<div class="empty">${icon}<h3>${esc(title)}</h3><p>${esc(body)}</p></div>`;
 }
+
+/* ---------- Larger Text ---------- */
+// iOS exposes the person's text size through the system body font; scale reading text with it
+(function textSize() {
+  if (!isIOS) return;
+  const probe = document.createElement('span');
+  probe.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden';
+  probe.textContent = 'x';
+  document.body.append(probe);
+  const px = parseFloat(getComputedStyle(probe).fontSize) || 17;
+  probe.remove();
+  const k = Math.min(1.4, Math.max(0.9, px / 17));
+  document.documentElement.style.setProperty('--ts', k.toFixed(3));
+})();
 
 /* ---------- studio motion layer ---------- */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -521,6 +612,7 @@ async function route() {
     wireImages(page);
     reveal(page, anim === 'back' || restore);
     scrollTo(0, y);
+    announcePage(page);
   };
   const dir = anim === 'tab' ? 'tab' : anim === 'back' ? 'back' : 'fwd';
   const vtOn = !!(document.startViewTransition && !reduceMotion && view.firstChild);
@@ -542,6 +634,14 @@ async function route() {
   }
   pendingShared = false;
   leavingPiece = r.name === 'piece' ? r.args[1] : null;
+}
+function announcePage(page) {
+  const h = $('h1', page) || $('.topbar .ttl', page);
+  const name = (h?.textContent || '').replace(/\s+/g, ' ').trim();
+  const isHome = page.classList.contains('p-home');
+  document.title = isHome || !name ? 'Pollack Advertising Museum' : `${name} · Pollack Advertising Museum`;
+  const a = $('#announce');
+  if (a && !page.classList.contains('first')) a.textContent = isHome ? 'Today' : name;
 }
 let activeVT = null;
 let pendingShared = false;
@@ -607,19 +707,19 @@ async function pageHome(page) {
   const heroPick = motions.length ? motions[Math.floor(rnd() * motions.length)] : null;
   const heroT = heroPick ? parseTitle(heroPick.t) : null;
   // the hero cycles through a few of today's highlights
-  const heroSlides = heroPick ? [heroPick, ...motions.filter((m) => m !== heroPick && (m.xl || m.sm)).sort(() => rnd() - 0.5).slice(0, 3)] : [];
-  const shelfMotions = motions.slice().sort(() => rnd() - 0.5).slice(0, 10);
+  const heroSlides = heroPick ? [heroPick, ...shuffle(motions.filter((m) => m !== heroPick && (m.xl || m.sm)), rnd).slice(0, 3)] : [];
+  const shelfMotions = shuffle(motions, rnd).slice(0, 10);
   const topBrands = brands.slice().sort((a, b) => b.t - a.t).slice(0, 14);
   const slotId = tree.roots.find((id) => /slot/i.test(tree.albums[id].n));
   const tours = TOURS.map((t) => ({ t, info: tourInfo(t) })).filter((x) => x.info);
   const mascots = shuffle(Object.keys(STORIES).map((n) => ({ n, id: albumByName(n), st: STORIES[n] })).filter((x) => x.id && tree.albums[x.id].t > 0), seeded(today() + 3)).slice(0, 12);
   let slots = [];
-  try { slots = slotId && tree.albums[slotId].i ? (await loadAlbum(slotId)).slice().sort(() => rnd() - 0.5).slice(0, 10) : []; } catch {}
+  try { slots = slotId && tree.albums[slotId].i ? shuffle(await loadAlbum(slotId), rnd).slice(0, 10) : []; } catch {}
 
   page.innerHTML = `
   <a class="hero" href="${heroPick ? pieceHref(heroPick) : '#/explore'}">
     ${heroSlides.map((im, i) => `<div class="slide ${i ? '' : 'on'}" data-i="${i}">${ph(i ? '' : src(im.xl || im.sm), '', parseTitle(im.t).name, !i)}</div>`).join('') || ph(museumImg(M.gallery[0]), '', 'The museum', true)}
-    <div class="top"><span class="brandmark">${seal({ id: 'hm', withRays: false })}<span>Pollack<em>Advertising Museum</em></span></span><span class="info" data-go="#/about" aria-label="About the museum">${I.info}</span></div>
+    <div class="top"><span class="brandmark">${seal({ id: 'hm', withRays: false })}<span>Pollack<em>Advertising Museum</em></span></span><span class="info-slot" aria-hidden="true"></span></div>
     ${heroSlides.length > 1 ? `<div class="ticks">${heroSlides.map((_, i) => `<i class="${i ? '' : 'now'}"></i>`).join('')}</div>` : ''}
     <div class="copy">
       <span class="badge">${I.trophy} Guinness World Record</span>
@@ -632,6 +732,7 @@ async function pageHome(page) {
       </div>
     </div>
   </a>
+  <a class="info hero-info" href="#/about" aria-label="About the museum">${I.info}</a>
   <div class="ticker" aria-hidden="true"><div class="tk-track">${[0, 1].map(() => `<span>${[
     ['Guinness World Record', `${fmt(M.record)} statues`],
     ['Mesa, Arizona', 'Fifty years of collecting'],
@@ -690,7 +791,7 @@ async function pageHome(page) {
 
     <section class="sec">
       <div class="sechead"><div><h2>Inside the museum</h2><div class="sub">${esc(M.location)}</div></div></div>
-      <div class="shelf" id="rooms">${M.gallery.map((f, i) => `<button class="room press" data-i="${i}" aria-label="Museum photo ${i + 1}">${ph(museumImg(f))}</button>`).join('')}</div>
+      <div class="shelf" id="rooms">${M.gallery.map((f, i) => `<button class="room press" data-i="${i}" aria-label="Inside the museum, photo ${i + 1} of ${M.gallery.length}">${ph(museumImg(f), '', `Inside the Pollack Advertising Museum, photo ${i + 1}`)}</button>`).join('')}</div>
     </section>
 
     <section class="sec">
@@ -708,7 +809,6 @@ async function pageHome(page) {
   $('#homeTheater', page)?.addEventListener('click', () => openTheater());
   $('#homeWander', page)?.addEventListener('click', () => openWander());
   $$('[data-tour]', page).forEach((b) => b.addEventListener('click', () => { haptic(); openTour(b.dataset.tour); }));
-  page.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#/about'; });
   $$('#rooms [data-i]', page).forEach((b) => b.addEventListener('click', () =>
     openLightbox(M.gallery.map((f, i) => ({ id: `g${i}`, t: 'Inside the Pollack Advertising Museum', xl: museumImg(f), local: true })), Number(b.dataset.i))));
   bindPress(page);
@@ -770,7 +870,7 @@ function heroCarousel(page, slides) {
 
 function footer() {
   const when = tree.generated ? new Date(tree.generated).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
-  return `<div class="foot">${seal({ id: 'ft' })}<div class="fw">Pollack Advertising Museum</div><div>${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></div></div>`;
+  return `<div class="foot">${seal({ id: 'ft' })}<div class="fw">Pollack Advertising Museum</div><div>${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></div><div class="fine-print">Photos © ${new Date().getFullYear()} Pollack Advertising Museum. What you save, your passport and your scores stay on this device.</div></div>`;
 }
 
 /* ---------- Explore ---------- */
@@ -788,8 +888,10 @@ async function pageExplore(page, r) {
   <div class="pad">
     <h1 class="largetitle">Explore</h1>
     <label class="search">${I.search}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Brands, characters, years" value="${esc(q0)}"><button class="x" id="x" aria-label="Clear" ${q0 ? '' : 'hidden'}>×</button></label>
+    <div id="sugg" class="chips sugg" ${q0 ? 'hidden' : ''}>${suggestions()}</div>
     <div id="results"></div>
     <div id="browse">
+      <p class="lede count-note">${fmt(tree.total || colls.reduce((n, a) => n + a.t, 0))} pieces photographed so far, from the ${fmt(M.record)} Guinness counted.</p>
       <div class="colls">${colls.map((a) => `<a class="coll press tilt ${/baranger/i.test(a.n) ? 'deco' : ''}" href="${/baranger/i.test(a.n) ? '#/baranger' : `#/album/${a.id}`}">${ph(coverOf(a))}<div class="lbl"><b>${esc(prettyName(a.n))}</b><span>${fmt(a.t)} pieces</span></div></a>`).join('')}</div>
       ${brands.length ? `<div class="sechead sec" style="margin-bottom:0"><div><h2>All brands</h2><div class="sub">${fmt(brands.length)} brands and characters, A to Z</div></div></div>
       ${[...groups].map(([L, list]) => `<h3 class="letter" id="L-${L}">${L}</h3><div class="brands">${list.map((b) => `<a class="brand press" href="#/album/${b.id}">${ph(coverOf(b), 'studio')}<div class="cap"><div class="t">${esc(prettyName(b.n))}</div><div class="s">${fmt(b.t)}</div></div></a>`).join('')}</div>`).join('')}
@@ -797,13 +899,24 @@ async function pageExplore(page, r) {
     </div>
   </div>`;
 
-  const input = $('#q', page), out = $('#results', page), browse = $('#browse', page), x = $('#x', page);
-  let timer, lastQ = null;
-  const run = async () => {
+  const input = $('#q', page), out = $('#results', page), browse = $('#browse', page), x = $('#x', page), sugg = $('#sugg', page);
+  sugg.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-q]');
+    if (!c) return;
+    input.value = c.dataset.q;
+    rememberSearch(c.dataset.q);
+    run();
+  });
+  // remember a search once you act on it: Enter, or opening a result
+  out.addEventListener('click', (e) => { if (e.target.closest('a')) rememberSearch(input.value.trim()); });
+  let timer, lastQ = null, limit = 120;
+  const run = async (more = false) => {
     const q = input.value.trim();
     x.hidden = !q;
-    if (q === lastQ) return;
+    if (q === lastQ && !more) return;
+    if (q !== lastQ) limit = 120;
     lastQ = q;
+    sugg.hidden = !!q;
     history.replaceState(history.state, '', q ? `#/explore?q=${encodeURIComponent(q)}` : '#/explore');
     current.key = parseHash().key;
     browse.hidden = !!q;
@@ -814,20 +927,33 @@ async function pageExplore(page, r) {
     let pieces = [], failed = false;
     try { pieces = (await loadSearch()).filter((p) => match(p.k)); } catch { failed = true; }
     if (input.value.trim() !== q) return;
-    const shown = pieces.slice(0, 120);
+    const shown = pieces.slice(0, limit);
     out.innerHTML = `
       ${albums.length ? `<div class="label">Brands &amp; collections</div><div class="list">${albums.map(([id, a]) => `<a class="row img" href="${/baranger/i.test(a.n) && !a.p ? '#/baranger' : `#/album/${id}`}">${ph(coverOf(a), 'th studio')}<div class="grow"><div class="t">${esc(prettyName(a.n))}</div><div class="s">${fmt(a.t)} pieces</div></div>${I.chev}</a>`).join('')}</div>` : ''}
       ${shown.length ? `<div class="label">${fmt(pieces.length)} ${pieces.length === 1 ? 'piece' : 'pieces'}${pieces.length > shown.length ? `, showing ${shown.length}` : ''}</div>
         <div class="wall">${shown.map((p) => { const { name, year, model } = parseTitle(p.t); return `<a class="press" href="#/piece/${p.a}/${p.id}">${ph(src(p.sq), 'studio', name)}<div class="cap"><div class="t">${esc(name)}</div><div class="s">${model ? `<em>${esc(model)}</em> ` : ''}${esc(year || prettyName(brandOf(p.a)?.n || ''))}</div></div></a>`; }).join('')}</div>` : ''}
+      ${pieces.length > shown.length ? `<button class="pill ghost more-btn" id="moreRes">Show ${fmt(Math.min(120, pieces.length - shown.length))} more</button>` : ''}
       ${!albums.length && !shown.length ? emptyState(failed ? 'Search needs a connection' : 'No matches', failed ? 'Connect once to download the search index.' : `Nothing found for “${q}”.`, I.search.replace('style="', 'style="width:56px;height:56px;margin:0 auto 14px;display:block;stroke:#2c2c2e;')) : ''}`;
     wireImages(out);
+    $('#moreRes', out)?.addEventListener('click', () => { limit += 120; run(true); });
   };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 150); });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { rememberSearch(input.value.trim()); input.blur(); } });
   x.addEventListener('click', (e) => { e.preventDefault(); input.value = ''; run(); input.focus(); });
   if (q0) await run();
-  loadSearch().catch(() => {});
+  input.addEventListener('focus', () => loadSearch().catch(() => {}), { once: true });
   bindAZ(page);
+}
+const TRY = ['Coca-Cola', 'Mr. Peanut', 'Budweiser', 'Elsie', 'Michelin', 'Santa', '1950'];
+function rememberSearch(q) {
+  if (!q || q.length < 2) return;
+  const list = store.get('map.searches', []).filter((x) => x.toLowerCase() !== q.toLowerCase());
+  store.set('map.searches', [q, ...list].slice(0, 6));
+}
+function suggestions() {
+  const recentQ = store.get('map.searches', []);
+  const list = recentQ.length ? recentQ : TRY;
+  return `<span class="sugg-k">${recentQ.length ? 'Recent' : 'Try'}</span>${list.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}`;
 }
 function bindAZ(page) {
   const az = $('#az', page);
@@ -875,7 +1001,7 @@ async function pageAlbum(page, r) {
   <div class="pad">
     ${imgs?.length ? `<div class="tools">
       <button class="pill" id="viewall">${I.expand} View all</button>
-      <button class="pill ghost" id="offline">${offlineAlbums[id] ? `${I.check} Saved offline` : `${I.down} Save offline`}</button>
+      <button class="pill ghost" id="offline" aria-label="${offlineAlbums[id] ? 'Saved offline. Tap to remove the offline copy' : 'Save offline'}">${offlineAlbums[id] ? `${I.check} Saved offline` : `${I.down} Save offline`}</button>
     </div>` : '<div style="height:18px"></div>'}
     ${story ? storyCard(story, title) : ''}
     ${kids.length ? `<div class="brands" style="padding-right:0">${kids.map((k) => `<a class="brand press" href="#/album/${k.id}">${ph(coverOf(k), 'studio')}<div class="cap"><div class="t">${esc(prettyName(k.n))}</div><div class="s">${fmt(k.t)}</div></div></a>`).join('')}</div>` : ''}
@@ -887,20 +1013,35 @@ async function pageAlbum(page, r) {
   if (story) bindListen($('#listenStory', page), () => `${title}. ${story.line}. ${story.body}`, `The story of ${title}`);
   if (imgs?.length) {
     $('#viewall', page).addEventListener('click', () => openLightbox(imgs, 0));
-    $('#shareAlbum', page)?.addEventListener('click', () => share(`${title} · Pollack Advertising Museum`, location.href));
+    $('#shareAlbum', page)?.addEventListener('click', () => share(`${title} · Pollack Advertising Museum`, appLink()));
     const off = $('#offline', page);
     off.addEventListener('click', async () => {
-      if (offlineAlbums[id] || off.disabled) { toast('Already saved for offline'); return; }
+      if (off.disabled) return;
+      if (offlineAlbums[id]) {
+        off.disabled = true;
+        await removeAlbumOffline(id);
+        off.innerHTML = `${I.down} Save offline`;
+        off.disabled = false;
+        toast('Offline copy removed');
+        return;
+      }
       off.disabled = true;
       off.innerHTML = `${I.down} Saving <span class="prog">0%</span>`;
       await saveAlbumOffline(id, imgs, (p) => { const s = $('.prog', off); if (s) s.textContent = Math.round(p * 100) + '%'; });
       off.innerHTML = `${I.check} Saved offline`;
       off.disabled = false;
-      toast(`${fmt(imgs.length)} photos available offline`);
+      toast(`${fmt(imgs.length)} pieces saved. Tap again to remove.`, 3000);
     });
   }
 }
 
+// two columns on iPhone; long values (sizes, collection names) get a full row so they never break mid-value
+function factCells(facts) {
+  const wide = facts.filter(([, v]) => String(v).length > 12);
+  const narrow = facts.filter(([, v]) => String(v).length <= 12);
+  const cell = ([k, v], w) => `<div class="${w ? 'wide' : ''}"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`;
+  return narrow.map((f, i) => cell(f, i === narrow.length - 1 && narrow.length % 2 === 1)).join('') + wide.map((f) => cell(f, true)).join('');
+}
 /* ---------- Piece ---------- */
 async function pagePiece(page, r) {
   const aId = Number(r.args[0]), pid = Number(r.args[1]);
@@ -933,6 +1074,8 @@ async function pagePiece(page, r) {
   markSeen(im);
   const story = !isBara ? storyOfAlbum(aId) : null;
   let prevM = null, nextM = null, themes = [];
+  let prevP = null, nextP = null;
+  if (!isBara && imgs.length > 1) { prevP = imgs[idx - 1] || null; nextP = imgs[idx + 1] || null; }
   if (isBara) {
     const ms = (await motionList().catch(() => [])).slice().sort((a, b) => a.num - b.num || a.model.localeCompare(b.model));
     const k = ms.findIndex((x) => x.model === model);
@@ -944,7 +1087,7 @@ async function pagePiece(page, r) {
   <button class="stage" id="stage" aria-label="Open full screen">${img(src(im.xl || im.sm), name, true)}<span class="zoom">${I.expand}</span></button>
   <div class="pad">
     <div class="piece-head"><div class="kicker">${esc(isBara ? 'Baranger Motion' : prettyName(brand?.n || ''))}</div><h1>${esc(name)}</h1></div>
-    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="facts">${factCells(facts)}</dl>
     <div class="actions">
       <button class="pill ghost ${isSaved(im.id) ? 'on' : ''}" id="save">${I.heart} ${isSaved(im.id) ? 'Saved' : 'Save'}</button>
       <button class="pill ghost" id="share">${I.share} Share</button>
@@ -955,6 +1098,7 @@ async function pagePiece(page, r) {
     ${isBara && themes.length ? `<div class="chips">${themes.map((t) => `<a class="chip" href="#/baranger?view=themes&theme=${t}">${esc(themeName(t))}</a>`).join('')}</div>` : ''}
     ${isBara ? `<p class="prose" style="margin-top:20px"><span style="color:var(--text-2);font-size:15px;line-height:1.5">One of ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers, never sold. Each ran on a small electric motor in a repeating loop.</span></p>` : ''}
     ${prevM || nextM ? `<nav class="mnav">${prevM ? `<a class="press" href="${pieceHref(prevM)}"><span>${I.back} ${esc(prevM.model)}</span><b>${esc(prevM.name)}</b></a>` : '<span></span>'}${nextM ? `<a class="press nx" href="${pieceHref(nextM)}"><span>${esc(nextM.model)} ${I.chev}</span><b>${esc(nextM.name)}</b></a>` : '<span></span>'}</nav>` : ''}
+    ${prevP || nextP ? `<nav class="mnav" aria-label="More from ${esc(prettyName(brand?.n || ''))}">${prevP ? `<a class="press" href="${pieceHref(prevP)}"><span>${I.back} Previous</span><b>${esc(parseTitle(prevP.t).name)}</b></a>` : '<span></span>'}${nextP ? `<a class="press nx" href="${pieceHref(nextP)}"><span>${idx + 2} of ${fmt(imgs.length)} ${I.chev}</span><b>${esc(parseTitle(nextP.t).name)}</b></a>` : '<span></span>'}</nav>` : ''}
     ${sameYear.length ? `<section class="sec"><div class="sechead"><h2>Also from ${year}</h2></div><div class="shelf">${sameYear.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     ${more.length ? `<section class="sec"><div class="sechead"><h2>More ${isBara ? 'motions' : `from ${esc(prettyName(brand?.n || ''))}`}</h2>${isBara ? '<a href="#/baranger">See all</a>' : `<a href="#/album/${aId}">See all</a>`}</div><div class="shelf">${more.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     <p class="foot"><a href="${esc(pieceUrl(im))}" target="_blank" rel="noopener">View on pollackmuseum.com</a></p>
@@ -962,7 +1106,7 @@ async function pagePiece(page, r) {
   $('#stage', page).addEventListener('click', () => openLightbox(imgs, idx));
   const sv = $('#save', page);
   sv.addEventListener('click', () => { haptic(); const on = toggleSaved(im); sv.classList.toggle('on', on); sv.innerHTML = `${I.heart} ${on ? 'Saved' : 'Save'}`; });
-  $('#share', page).addEventListener('click', () => share(`${name} · Pollack Advertising Museum`, pieceUrl(im)));
+  $('#share', page).addEventListener('click', () => share(`${name} · Pollack Advertising Museum`, pieceLink(im)));
   $('#watch', page)?.addEventListener('click', async () => {
     const ms = (await motionList().catch(() => [])).filter((x) => x.xl || x.sm).sort((a, b) => a.num - b.num);
     const k = ms.findIndex((x) => x.model === model);
@@ -1003,13 +1147,13 @@ function describe(im) {
   const brand = im.a && tree.albums[im.a] ? prettyName(brandOf(im.a)?.n || '') : '';
   return { name: t.name, kicker: brand && brand !== t.name ? brand : prettyName(rootOf(im.a)?.n || ''), meta: [t.year, t.dims].filter(Boolean).join(' · ') };
 }
-const feedCtx = () => ({ src, esc, parseTitle, pieceHref, isSaved, toggleSaved, share, pieceUrl, markSeen, describe, I });
+const feedCtx = () => ({ src, esc, parseTitle, pieceHref, isSaved, toggleSaved, share, pieceUrl: pieceLink, markSeen, describe, I });
 async function openTheater({ list = null, start = 0, title = 'Baranger Theater' } = {}) {
   let items = list;
   if (!items) {
     try { items = (await motionList()).filter((m) => m.xl || m.sm); } catch { items = []; }
     // unseen motions first, in a fresh order each time
-    items = items.slice().sort(() => Math.random() - 0.5).sort((a, b) => isSeenModel(a.model) - isSeenModel(b.model));
+    items = shuffle(items).sort((a, b) => isSeenModel(a.model) - isSeenModel(b.model));
   }
   if (!items.length) { toast(navigator.onLine ? 'The motions could not be loaded' : 'Connect once to load the motions'); return; }
   openFeed({ skin: 'theater', items, start, title }, feedCtx());
@@ -1036,7 +1180,7 @@ function topBrands() {
 /* ---------- Play ---------- */
 function pagePlay(page, r) {
   return renderPlay(page, r, {
-    tree, loadAlbum, src, esc, fmt, ph, topbar, I, toast, store, share, pieceHref, parseTitle, prettyName, coverOf,
+    tree, loadAlbum, src, esc, fmt, ph, topbar, I, toast, store, share, appLink, pieceHref, parseTitle, prettyName, coverOf,
     motions: () => motionList().catch(() => []), passport, markSeen, openTheater: () => openTheater(), openWander: () => openWander(),
     randomPiece: () => randomPiece(), topBrands,
   });
@@ -1045,14 +1189,63 @@ function pagePlay(page, r) {
 /* ---------- Saved ---------- */
 async function pageSaved(page) {
   const off = Object.entries(offlineAlbums).filter(([id]) => tree.albums[id]);
+  const pp = passport();
+  let sort = store.get('map.savedSort', 'recent');
+  let editing = false;
+  const sorted = () => (sort === 'az' ? saved.slice().sort((x, y) => parseTitle(x.t).name.localeCompare(parseTitle(y.t).name)) : saved);
+  const recentList = recent.filter((r) => !isSaved(r.id)).slice(0, 12);
   page.innerHTML = topbar({ title: 'Saved' }) + `<div class="spacer-top"></div>
   <div class="pad">
     <h1 class="largetitle">Saved</h1>
-    ${(() => { const pp = passport(); return `<a class="pp-strip press" href="#/play"><div><b>${fmt(pp.pieces)}</b><span>discovered</span></div><div><b>${pp.models}</b><span>motions seen</span></div><div><b>${pp.badges.filter((b) => b.on).length}/${pp.badges.length}</b><span>badges</span></div>${I.chev}</a>`; })()}
-    ${saved.length ? `<p class="lede">${fmt(saved.length)} ${saved.length === 1 ? 'piece' : 'pieces'}. Saved pieces work offline too.</p><div class="wall">${saved.map((im) => pieceCard(im)).join('')}</div>`
-    : emptyState('Nothing saved yet', 'Tap Save on any piece to keep it here, ready even without a connection.', I.heart)}
-    ${off.length ? `<div class="label">Albums saved for offline</div><div class="list">${off.map(([id, n]) => `<a class="row img" href="#/album/${id}">${ph(coverOf(tree.albums[id]), 'th studio')}<div class="grow"><div class="t">${esc(prettyName(tree.albums[id].n))}</div><div class="s">${fmt(n)} photos</div></div>${I.chev}</a>`).join('')}</div>` : ''}
+    <a class="pp-strip press" href="#/play"><div><b>${fmt(pp.pieces)}</b><span>discovered</span></div><div><b>${pp.models}</b><span>motions seen</span></div><div><b>${pp.badges.filter((b) => b.on).length}/${pp.badges.length}</b><span>badges</span></div>${I.chev}</a>
+    <div id="savedBox"></div>
+    ${recentList.length ? `<section class="sec"><div class="sechead"><div><h2>Recently viewed</h2><div class="sub">Pick up where you left off</div></div></div>
+      <div class="shelf">${recentList.map((im) => pieceCard(im, 'brand-tile')).join('')}</div></section>` : ''}
+    ${off.length ? `<div class="label">Albums saved for offline</div><div class="list" id="offList">${off.map(([id, n]) => `<div class="row img off-row"><a class="grow-link" href="#/album/${id}">${ph(coverOf(tree.albums[id]), 'th studio')}<div class="grow"><div class="t">${esc(prettyName(tree.albums[id].n))}</div><div class="s">${fmt(n)} pieces</div></div></a><button class="rm" data-rm="${id}">Remove</button></div>`).join('')}</div>
+      <p class="fine" id="usage"></p>` : ''}
   </div>`;
+  const box = $('#savedBox', page);
+  const paint = () => {
+    if (!saved.length) { box.innerHTML = emptyState('Nothing saved yet', 'Tap Save on any piece to keep it here, ready even without a connection.', I.heart); return; }
+    box.innerHTML = `<div class="saved-head"><p class="lede" style="margin:0">${fmt(saved.length)} ${saved.length === 1 ? 'piece' : 'pieces'}, ready offline</p>
+      <div class="saved-tools"><div class="seg mini" role="group" aria-label="Sort">${[['recent', 'Recent'], ['az', 'A–Z']].map(([k, l]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}" aria-pressed="${sort === k}">${l}</button>`).join('')}</div>
+      <button class="edit-btn" id="editSaved">${editing ? 'Done' : 'Edit'}</button></div></div>
+      <div class="wall ${editing ? 'editing' : ''}">${sorted().map((im) => pieceCard(im)).join('')}</div>`;
+    wireImages(box);
+  };
+  paint();
+  box.addEventListener('click', (e) => {
+    const sb = e.target.closest('[data-sort]');
+    if (sb) { sort = sb.dataset.sort; store.set('map.savedSort', sort); paint(); return; }
+    if (e.target.closest('#editSaved')) { editing = !editing; haptic(); paint(); return; }
+    const card = editing && e.target.closest('.wall a');
+    if (card) {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = Number(card.getAttribute('href').split('/').pop());
+      const im = saved.find((x) => x.id === id);
+      if (im) { haptic(); toggleSaved(im); }
+      if (!saved.length) editing = false;
+      paint();
+    }
+  });
+  const showUsage = async () => {
+    const u = $('#usage', page);
+    if (!u || !navigator.storage?.estimate) return;
+    try {
+      const { usage } = await navigator.storage.estimate();
+      if (usage) u.textContent = `The app is using about ${fmt(Math.max(1, Math.round(usage / 1e6)))} MB on this device.`;
+    } catch {}
+  };
+  $$('[data-rm]', page).forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Removing…';
+    await removeAlbumOffline(Number(b.dataset.rm));
+    b.closest('.off-row').hidden = true;
+    toast('Offline copy removed');
+    showUsage();
+  }));
+  showUsage();
 }
 
 /* ---------- About ---------- */
@@ -1080,7 +1273,9 @@ async function pageAbout(page) {
     </section>
 
     <section class="sec"><div class="sechead"><h2>Press</h2></div>
-      <div class="list">${M.press.map((p, i) => `<button class="row ${p.pages.length ? 'img' : ''}" data-press="${i}">${p.pages.length ? ph(museumImg(p.pages[0]), 'th') : ''}<div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div>${p.pages.length ? I.chev : ''}</button>`).join('')}</div>
+      <div class="list">${M.press.map((p, i) => p.pages.length
+        ? `<button class="row img" data-press="${i}">${ph(museumImg(p.pages[0]), 'th', `${p.title}, first page`)}<div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div>${I.chev}</button>`
+        : `<div class="row img"><span class="ph th noclip" aria-hidden="true">${I.info}</span><div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div></div>`).join('')}</div>
     </section>
 
     <section class="sec"><div class="list">
@@ -1101,14 +1296,14 @@ function bindPress(page) {
 }
 
 async function share(title, url) {
-  if (navigator.share) { try { await navigator.share({ title, url }); } catch {} }
+  if (navigator.share) { try { await navigator.share({ title, text: title, url }); } catch {} }
   else { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url, 4000); } }
 }
 
 /* ---------- full-screen viewer ---------- */
 const lb = { open: false, items: [], idx: 0, el: $('#lightbox') };
 function openLightbox(items, idx = 0) {
-  Object.assign(lb, { open: true, items, idx });
+  Object.assign(lb, { open: true, items, idx, returnFocus: document.activeElement });
   const el = lb.el;
   el.className = 'lightbox';
   el.hidden = false;
@@ -1134,10 +1329,11 @@ function openLightbox(items, idx = 0) {
     const act = b.dataset.act;
     if (act === 'close') history.back();
     else if (act === 'save') b.classList.toggle('on', toggleSaved(im));
-    else if (act === 'share') share(parseTitle(im.t).name + ' · Pollack Advertising Museum', im.local ? M.site : pieceUrl(im));
+    else if (act === 'share') share(parseTitle(im.t).name + ' · Pollack Advertising Museum', im.local ? M.site : pieceLink(im));
     else if (act === 'info') { const h = pieceHref(im); history.back(); setTimeout(() => { if (location.hash !== h) location.hash = h; }, 60); }
   };
   bindGestures(track);
+  $('[data-act="close"]', el)?.focus({ preventScroll: true });
 }
 function loadSlide(i) {
   const slide = $(`.lb-slide[data-i="${i}"]`, lb.el);
@@ -1175,6 +1371,7 @@ function closeLightbox(silent) {
   const el = lb.el;
   const done = () => { el.hidden = true; el.innerHTML = ''; el.className = 'lightbox'; el.style.background = ''; };
   if (silent) done(); else { el.classList.add('closing'); setTimeout(done, 200); }
+  if (!silent && lb.returnFocus?.isConnected) lb.returnFocus.focus({ preventScroll: true });
   $$('.wall a', view).forEach((a) => {
     const m = a.getAttribute('href')?.match(/piece\/\d+\/(\d+)/);
     if (!m) return;
@@ -1281,10 +1478,20 @@ addEventListener('keydown', (e) => {
   if (!lb.open) return;
   const track = $('.lb-track', lb.el);
   if (e.key === 'Escape') history.back();
+  if (e.key === 'Tab') trapTab(e, lb.el);
   if (e.key === 'ArrowRight') track.scrollBy({ left: innerWidth, behavior: 'smooth' });
   if (e.key === 'ArrowLeft') track.scrollBy({ left: -innerWidth, behavior: 'smooth' });
 });
 addEventListener('resize', () => { if (lb.open) $('.lb-track', lb.el).scrollLeft = lb.idx * innerWidth; });
+
+function trapTab(e, root) {
+  const f = $$('button, a[href], input', root).filter((n) => !n.disabled && n.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+window.mapTrapTab = trapTab;
 
 /* ---------- install sheet ---------- */
 function closeSheet() { $$('.sheet, .sheet-backdrop').forEach((n) => n.remove()); }
@@ -1314,11 +1521,53 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     const had = !!navigator.serviceWorker.controller;
     let shown = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !shown) { shown = true; toast('Updated to the latest version'); } });
+    // a new version took over: reload quietly next time the app is in the background, or now if tapped
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had || shown) return;
+      shown = true;
+      const reloadWhenHidden = () => { if (document.hidden) location.reload(); };
+      document.addEventListener('visibilitychange', reloadWhenHidden);
+      toast('A new version is ready. Tap to refresh.', 6000, () => location.reload());
+    });
   });
 }
 
 route();
 const visits = store.get('map.visits', 0) + 1;
 store.set('map.visits', visits);
-if (visits >= 3) setTimeout(() => showInstallSheet(false), 6000);
+if (!store.get('map.welcomed', false) && !/[?&](nointro|splash)/.test(location.search) && (!navigator.webdriver || /[?&]welcome/.test(location.search))) setTimeout(showWelcome, introDone ? 600 : 2900);
+else if (visits >= 3) setTimeout(() => showInstallSheet(false), 6000);
+
+/* ---------- first-run welcome ---------- */
+function showWelcome() {
+  if (store.get('map.welcomed', false) || lb.open || feedOpen()) return;
+  const cards = [
+    { k: 'Welcome', t: 'The world’s largest collection of advertising statues', b: `${fmt(M.record)} mascots, signs and displays, plus more than 140 of the ${M.baranger.designsMade} animated Baranger window displays ever made. Today has something new every day.`, icon: I.trophy },
+    { k: 'Listen', t: 'Put on headphones', b: 'Guided tours talk you through the collection and move on by themselves. Tap Listen on any piece to hear its story.', icon: I.headphones },
+    { k: 'Collect', t: 'Every piece you open gets a stamp', b: 'Save favorites, earn badges in your passport and test yourself in Play.', icon: I.star },
+  ];
+  if (!isStandalone && isIOS) cards.push({ k: 'Tip', t: 'Keep it on your Home Screen', b: 'In Safari, tap Share, then Add to Home Screen. It opens full screen and works offline.', icon: I.plusbox });
+  let i = 0;
+  closeSheet();
+  document.body.insertAdjacentHTML('beforeend', `<div class="sheet-backdrop"></div>
+    <div class="sheet welcome" role="dialog" aria-modal="true" aria-label="Welcome"><div class="grab"></div>
+      <div class="wl-body"></div>
+      <div class="wl-dots">${cards.map(() => '<i></i>').join('')}</div>
+      <button class="pill" id="wlNext"></button>
+      <button class="wl-skip" id="wlSkip">Skip</button>
+    </div>`);
+  const sheet = $('.sheet.welcome');
+  const done = () => { store.set('map.welcomed', true); store.set('map.installDismissed', true); closeSheet(); };
+  const paint = () => {
+    const c = cards[i];
+    $('.wl-body', sheet).innerHTML = `<span class="wl-ic">${c.icon}</span><div class="kicker">${esc(c.k)}</div><h3>${esc(c.t)}</h3><p>${esc(c.b)}</p>`;
+    $$('.wl-dots i', sheet).forEach((d, k) => d.classList.toggle('on', k === i));
+    $('#wlNext', sheet).textContent = i < cards.length - 1 ? 'Next' : 'Start exploring';
+    $('#wlSkip', sheet).hidden = i === cards.length - 1;
+  };
+  paint();
+  $('#wlNext', sheet).addEventListener('click', () => { haptic(); if (++i >= cards.length) done(); else paint(); });
+  $('#wlSkip', sheet).addEventListener('click', done);
+  $('.sheet-backdrop').addEventListener('click', done);
+  $('#wlNext', sheet).focus({ preventScroll: true });
+}

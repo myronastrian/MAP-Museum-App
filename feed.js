@@ -14,6 +14,7 @@ export function closeFeed(silent) {
   if (f.listen) stopSpeech(true);
   f.io?.disconnect();
   document.body.classList.remove('locked');
+  if (f.returnFocus?.isConnected && !silent) f.returnFocus.focus({ preventScroll: true });
   if (silent) f.el.remove();
   else { f.el.classList.add('closing'); setTimeout(() => f.el.remove(), 260); }
   f.onClose?.();
@@ -50,7 +51,7 @@ export function openFeed(opts, ctx) {
   document.body.classList.add('locked');
   history.pushState({ feed: true }, '', location.href);
 
-  F = { el, items: [], idx: -1, auto: theater && !matchMedia('(prefers-reduced-motion: reduce)').matches, timer: null, advance: null, listen: narrates && !!opts.listen, loading: false, onClose: opts.onClose };
+  F = { el, items: [], idx: -1, auto: theater && !matchMedia('(prefers-reduced-motion: reduce)').matches, timer: null, advance: null, listen: narrates && !!opts.listen, loading: false, onClose: opts.onClose, returnFocus: document.activeElement };
   const f = F;
   const track = el.querySelector('.fd-track');
   const autoBtn = el.querySelector('[data-act="auto"]');
@@ -227,6 +228,7 @@ export function openFeed(opts, ctx) {
     if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(f.idx + 1); }
     if (e.key === 'ArrowUp') { e.preventDefault(); go(f.idx - 1); }
     if (e.key === 'Escape') history.back();
+    if (e.key === 'Tab') window.mapTrapTab?.(e, el);
   });
   el.tabIndex = -1;
   el.focus({ preventScroll: true });

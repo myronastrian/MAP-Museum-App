@@ -8,7 +8,7 @@ const MAX_IMG = 900;
 const SHELL_FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'brand.js', 'baranger.js', 'feed.js', 'play.js', 'stories.js', 'guide.js', 'content.js', 'manifest.webmanifest',
   'fonts/instrument-serif.woff2', 'fonts/instrument-serif-italic.woff2', 'favicon.png', 'apple-touch-icon.png',
-  'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon-180.png',
   'data/tree.json',
 ];
 
@@ -59,6 +59,15 @@ async function staleWhileRevalidate(req, cacheName, event) {
   return net;
 }
 
+async function cacheFirst(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req, { ignoreSearch: true });
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) cache.put(req, res.clone());
+  return res;
+}
+
 async function cacheFirstImage(req, event) {
   const hit = await caches.match(req);
   if (hit) return hit;
@@ -81,16 +90,18 @@ self.addEventListener('fetch', (e) => {
   const scope = new URL(self.registration.scope);
 
   if (req.mode === 'navigate') {
+    // the page: fresh when the network answers quickly, otherwise the copy installed with this version
     e.respondWith((async () => {
-      try {
-        const pre = await e.preloadResponse;
-        if (pre) return pre;
-        const res = await fetch(req);
-        caches.open(SHELL).then((c) => c.put('index.html', res.clone()));
+      const cache = await caches.open(SHELL);
+      const cached = (await cache.match('index.html')) || (await cache.match('./'));
+      const net = (async () => {
+        const res = (await e.preloadResponse) || (await fetch(req));
+        if (res.ok) await cache.put('index.html', res.clone());
         return res;
-      } catch {
-        return (await caches.match('index.html', { ignoreSearch: true })) || (await caches.match('./'));
-      }
+      })();
+      if (!cached) return net;
+      e.waitUntil(net.catch(() => {}));
+      return Promise.race([net.catch(() => cached), new Promise((r) => setTimeout(() => r(cached), 2000))]);
     })());
     return;
   }
@@ -101,8 +112,9 @@ self.addEventListener('fetch', (e) => {
       e.respondWith(networkFirst(req, DATA));
       return;
     }
-    // app files: fresh from the network when it answers quickly, so updates show on the next open
-    e.respondWith(networkFirst(req, SHELL, 2500));
+    // app files: each deploy ships a new service worker that installs a fresh copy of them,
+    // so serve this version's copy instantly and only go to the network for anything missing
+    e.respondWith(cacheFirst(req, SHELL));
     return;
   }
 
