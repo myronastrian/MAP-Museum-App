@@ -23,7 +23,7 @@ if (canSpeak) {
 
 // "18 × 6.5 × 7.25 in" -> "18 by 6 and a half by 7 and a quarter inches"
 const FRAC = { 5: 'and a half', 25: 'and a quarter', 75: 'and three quarters' };
-const num = (n) => n.replace(/^(\d*)\.(\d+)$/, (_, w, f) => (FRAC[f] ? (w ? `${w} ${FRAC[f]}` : FRAC[f].replace(/^and /, '')) : `${w || 0} point ${f.split('').join(' ')}`));
+const num = (n) => n.replace(/^0(?=\.)/, '').replace(/^(\d*)\.(\d+)$/, (_, w, f) => (FRAC[f] ? (w ? `${w} ${FRAC[f]}` : FRAC[f].replace(/^and /, '')) : `${w || 0} point ${f.split('').join(' ')}`));
 export const spokenDims = (d) => String(d || '').replace(/\s*in$/, '').split(/\s*×\s*/).map(num).join(' by ') + ' inches';
 
 let session = 0;

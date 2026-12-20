@@ -44,7 +44,9 @@ jobs:
           console.log('reused published catalog,',ids.length,'albums');})()"
 
       - name: Stamp service worker version
-        run: sed -i "s/const VERSION = 'v1'/const VERSION = '${GITHUB_SHA::7}-${{ github.run_number }}'/" sw.js
+        run: |
+          sed -i -E "s/const VERSION = '[^']*'/const VERSION = '${GITHUB_SHA::7}-${{ github.run_number }}'/" sw.js
+          grep -q "${GITHUB_SHA::7}" sw.js || { echo "service worker version was not stamped"; exit 1; }
 
       - name: Smoke test
         run: |
@@ -55,7 +57,7 @@ jobs:
           node tests/smoke.mjs
 
       - name: Remove build-only files
-        run: rm -rf node_modules tests scripts package.json package-lock.json
+        run: rm -rf node_modules tests scripts package.json package-lock.json README.md .github .gitignore
 
       - uses: actions/upload-pages-artifact@v3
         with:

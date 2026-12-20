@@ -213,7 +213,16 @@ async function quiz(page, ctx, game) {
     const btn = board.querySelector('#nextBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     let rd = next ? await next : null;
-    if (!rd) { try { rd = await fetchRound(); } catch { toast('Couldn’t load the next round'); return; } }
+    if (!rd) {
+      try { rd = await fetchRound(); } catch {
+        // let them try again instead of leaving a dead "Loading…" button
+        i--;
+        next = null;
+        if (btn) { btn.disabled = false; btn.textContent = 'Try again'; }
+        toast(navigator.onLine ? 'Couldn’t load the next round' : 'You’re offline. Connect to keep playing.');
+        return;
+      }
+    }
     show(rd);
     scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -237,7 +246,7 @@ async function quiz(page, ctx, game) {
     </div>`;
     if (score >= 7) sparkle(board.querySelector('.q-end'), 26);
     board.querySelector('#again').addEventListener('click', () => quiz(page, ctx, game));
-    board.querySelector('#shareScore').addEventListener('click', () => ctx.share(`I scored ${score}/${ROUNDS} on ${game.title} at the Pollack Advertising Museum`, location.href));
+    board.querySelector('#shareScore').addEventListener('click', () => ctx.share(`I scored ${score}/${ROUNDS} on ${game.title} at the Pollack Advertising Museum. Can you beat me?`, ctx.appLink(`#/play/${game.key}`)));
   };
 
   board.innerHTML = '<div class="q-loading"><div class="spinner"></div></div>';
