@@ -406,6 +406,20 @@ function emptyState(title, body, icon = I.star) {
   return `<div class="empty">${icon}<h3>${esc(title)}</h3><p>${esc(body)}</p></div>`;
 }
 
+/* ---------- Larger Text ---------- */
+// iOS exposes the person's text size through the system body font; scale reading text with it
+(function textSize() {
+  if (!isIOS) return;
+  const probe = document.createElement('span');
+  probe.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden';
+  probe.textContent = 'x';
+  document.body.append(probe);
+  const px = parseFloat(getComputedStyle(probe).fontSize) || 17;
+  probe.remove();
+  const k = Math.min(1.4, Math.max(0.9, px / 17));
+  document.documentElement.style.setProperty('--ts', k.toFixed(3));
+})();
+
 /* ---------- studio motion layer ---------- */
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // light haptic tick: iOS 18+ gives haptic feedback when a switch checkbox is toggled
@@ -592,6 +606,7 @@ async function route() {
     wireImages(page);
     reveal(page, anim === 'back' || restore);
     scrollTo(0, y);
+    announcePage(page);
   };
   const dir = anim === 'tab' ? 'tab' : anim === 'back' ? 'back' : 'fwd';
   const vtOn = !!(document.startViewTransition && !reduceMotion && view.firstChild);
@@ -613,6 +628,14 @@ async function route() {
   }
   pendingShared = false;
   leavingPiece = r.name === 'piece' ? r.args[1] : null;
+}
+function announcePage(page) {
+  const h = $('h1', page) || $('.topbar .ttl', page);
+  const name = (h?.textContent || '').replace(/\s+/g, ' ').trim();
+  const isHome = page.classList.contains('p-home');
+  document.title = isHome || !name ? 'Pollack Advertising Museum' : `${name} · Pollack Advertising Museum`;
+  const a = $('#announce');
+  if (a && !page.classList.contains('first')) a.textContent = isHome ? 'Today' : name;
 }
 let activeVT = null;
 let pendingShared = false;
@@ -690,7 +713,7 @@ async function pageHome(page) {
   page.innerHTML = `
   <a class="hero" href="${heroPick ? pieceHref(heroPick) : '#/explore'}">
     ${heroSlides.map((im, i) => `<div class="slide ${i ? '' : 'on'}" data-i="${i}">${ph(i ? '' : src(im.xl || im.sm), '', parseTitle(im.t).name, !i)}</div>`).join('') || ph(museumImg(M.gallery[0]), '', 'The museum', true)}
-    <div class="top"><span class="brandmark">${seal({ id: 'hm', withRays: false })}<span>Pollack<em>Advertising Museum</em></span></span><span class="info" data-go="#/about" aria-label="About the museum">${I.info}</span></div>
+    <div class="top"><span class="brandmark">${seal({ id: 'hm', withRays: false })}<span>Pollack<em>Advertising Museum</em></span></span><span class="info-slot" aria-hidden="true"></span></div>
     ${heroSlides.length > 1 ? `<div class="ticks">${heroSlides.map((_, i) => `<i class="${i ? '' : 'now'}"></i>`).join('')}</div>` : ''}
     <div class="copy">
       <span class="badge">${I.trophy} Guinness World Record</span>
@@ -703,6 +726,7 @@ async function pageHome(page) {
       </div>
     </div>
   </a>
+  <a class="info hero-info" href="#/about" aria-label="About the museum">${I.info}</a>
   <div class="ticker" aria-hidden="true"><div class="tk-track">${[0, 1].map(() => `<span>${[
     ['Guinness World Record', `${fmt(M.record)} statues`],
     ['Mesa, Arizona', 'Fifty years of collecting'],
@@ -761,7 +785,7 @@ async function pageHome(page) {
 
     <section class="sec">
       <div class="sechead"><div><h2>Inside the museum</h2><div class="sub">${esc(M.location)}</div></div></div>
-      <div class="shelf" id="rooms">${M.gallery.map((f, i) => `<button class="room press" data-i="${i}" aria-label="Museum photo ${i + 1}">${ph(museumImg(f))}</button>`).join('')}</div>
+      <div class="shelf" id="rooms">${M.gallery.map((f, i) => `<button class="room press" data-i="${i}" aria-label="Inside the museum, photo ${i + 1} of ${M.gallery.length}">${ph(museumImg(f), '', `Inside the Pollack Advertising Museum, photo ${i + 1}`)}</button>`).join('')}</div>
     </section>
 
     <section class="sec">
@@ -779,7 +803,6 @@ async function pageHome(page) {
   $('#homeTheater', page)?.addEventListener('click', () => openTheater());
   $('#homeWander', page)?.addEventListener('click', () => openWander());
   $$('[data-tour]', page).forEach((b) => b.addEventListener('click', () => { haptic(); openTour(b.dataset.tour); }));
-  page.querySelector('[data-go]')?.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); location.hash = '#/about'; });
   $$('#rooms [data-i]', page).forEach((b) => b.addEventListener('click', () =>
     openLightbox(M.gallery.map((f, i) => ({ id: `g${i}`, t: 'Inside the Pollack Advertising Museum', xl: museumImg(f), local: true })), Number(b.dataset.i))));
   bindPress(page);
@@ -841,7 +864,7 @@ function heroCarousel(page, slides) {
 
 function footer() {
   const when = tree.generated ? new Date(tree.generated).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
-  return `<div class="foot">${seal({ id: 'ft' })}<div class="fw">Pollack Advertising Museum</div><div>${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></div></div>`;
+  return `<div class="foot">${seal({ id: 'ft' })}<div class="fw">Pollack Advertising Museum</div><div>${esc(M.location)}<br>${when ? `Collection updated ${esc(when)} · ` : ''}<a href="${M.site}" target="_blank" rel="noopener">pollackmuseum.com</a></div><div class="fine-print">Photos © ${new Date().getFullYear()} Pollack Advertising Museum. What you save, your passport and your scores stay on this device.</div></div>`;
 }
 
 /* ---------- Explore ---------- */
@@ -861,6 +884,7 @@ async function pageExplore(page, r) {
     <label class="search">${I.search}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Brands, characters, years" value="${esc(q0)}"><button class="x" id="x" aria-label="Clear" ${q0 ? '' : 'hidden'}>×</button></label>
     <div id="results"></div>
     <div id="browse">
+      <p class="lede count-note">${fmt(tree.total || colls.reduce((n, a) => n + a.t, 0))} pieces photographed so far, from the ${fmt(M.record)} Guinness counted.</p>
       <div class="colls">${colls.map((a) => `<a class="coll press tilt ${/baranger/i.test(a.n) ? 'deco' : ''}" href="${/baranger/i.test(a.n) ? '#/baranger' : `#/album/${a.id}`}">${ph(coverOf(a))}<div class="lbl"><b>${esc(prettyName(a.n))}</b><span>${fmt(a.t)} pieces</span></div></a>`).join('')}</div>
       ${brands.length ? `<div class="sechead sec" style="margin-bottom:0"><div><h2>All brands</h2><div class="sub">${fmt(brands.length)} brands and characters, A to Z</div></div></div>
       ${[...groups].map(([L, list]) => `<h3 class="letter" id="L-${L}">${L}</h3><div class="brands">${list.map((b) => `<a class="brand press" href="#/album/${b.id}">${ph(coverOf(b), 'studio')}<div class="cap"><div class="t">${esc(prettyName(b.n))}</div><div class="s">${fmt(b.t)}</div></div></a>`).join('')}</div>`).join('')}
@@ -1215,7 +1239,9 @@ async function pageAbout(page) {
     </section>
 
     <section class="sec"><div class="sechead"><h2>Press</h2></div>
-      <div class="list">${M.press.map((p, i) => `<button class="row ${p.pages.length ? 'img' : ''}" data-press="${i}">${p.pages.length ? ph(museumImg(p.pages[0]), 'th') : ''}<div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div>${p.pages.length ? I.chev : ''}</button>`).join('')}</div>
+      <div class="list">${M.press.map((p, i) => p.pages.length
+        ? `<button class="row img" data-press="${i}">${ph(museumImg(p.pages[0]), 'th', `${p.title}, first page`)}<div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div>${I.chev}</button>`
+        : `<div class="row img"><span class="ph th noclip" aria-hidden="true">${I.info}</span><div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div></div>`).join('')}</div>
     </section>
 
     <section class="sec"><div class="list">
@@ -1243,7 +1269,7 @@ async function share(title, url) {
 /* ---------- full-screen viewer ---------- */
 const lb = { open: false, items: [], idx: 0, el: $('#lightbox') };
 function openLightbox(items, idx = 0) {
-  Object.assign(lb, { open: true, items, idx });
+  Object.assign(lb, { open: true, items, idx, returnFocus: document.activeElement });
   const el = lb.el;
   el.className = 'lightbox';
   el.hidden = false;
@@ -1273,6 +1299,7 @@ function openLightbox(items, idx = 0) {
     else if (act === 'info') { const h = pieceHref(im); history.back(); setTimeout(() => { if (location.hash !== h) location.hash = h; }, 60); }
   };
   bindGestures(track);
+  $('[data-act="close"]', el)?.focus({ preventScroll: true });
 }
 function loadSlide(i) {
   const slide = $(`.lb-slide[data-i="${i}"]`, lb.el);
@@ -1310,6 +1337,7 @@ function closeLightbox(silent) {
   const el = lb.el;
   const done = () => { el.hidden = true; el.innerHTML = ''; el.className = 'lightbox'; el.style.background = ''; };
   if (silent) done(); else { el.classList.add('closing'); setTimeout(done, 200); }
+  if (!silent && lb.returnFocus?.isConnected) lb.returnFocus.focus({ preventScroll: true });
   $$('.wall a', view).forEach((a) => {
     const m = a.getAttribute('href')?.match(/piece\/\d+\/(\d+)/);
     if (!m) return;
@@ -1416,10 +1444,20 @@ addEventListener('keydown', (e) => {
   if (!lb.open) return;
   const track = $('.lb-track', lb.el);
   if (e.key === 'Escape') history.back();
+  if (e.key === 'Tab') trapTab(e, lb.el);
   if (e.key === 'ArrowRight') track.scrollBy({ left: innerWidth, behavior: 'smooth' });
   if (e.key === 'ArrowLeft') track.scrollBy({ left: -innerWidth, behavior: 'smooth' });
 });
 addEventListener('resize', () => { if (lb.open) $('.lb-track', lb.el).scrollLeft = lb.idx * innerWidth; });
+
+function trapTab(e, root) {
+  const f = $$('button, a[href], input', root).filter((n) => !n.disabled && n.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+window.mapTrapTab = trapTab;
 
 /* ---------- install sheet ---------- */
 function closeSheet() { $$('.sheet, .sheet-backdrop').forEach((n) => n.remove()); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pollack Advertising Museum</title>
 <meta name="description" content="Explore the Guinness World Record collection of three-dimensional advertising at the Pollack Advertising Museum in Mesa, Arizona.">
 <meta name="theme-color" content="#000000">
@@ -75,7 +75,8 @@
 </div>
 <!--/intro-->
 <div id="app">
-  <main id="view" aria-live="polite"></main>
+  <main id="view"></main>
+  <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
   <nav class="tabbar" aria-label="Main">
     <span class="tab-lens" aria-hidden="true"></span>
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 3h7v9H4zm9 0h7v5h-7zM4 14h7v7H4zm9-4h7v11h-7z"/></svg><span>Today</span></a>

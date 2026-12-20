@@ -1081,3 +1081,29 @@ img.broken { visibility: hidden; }
 .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .facts .wide { grid-column: 1 / -1; }
 @media (min-width: 600px) { .facts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .facts .wide { grid-column: auto; } }
+
+.gb-rate { min-width: 44px; height: 38px; border-radius: 99px; flex: none; font-size: 13px; font-weight: 700; color: var(--gold); background: rgba(227,180,92,0.12); margin-left: 6px; padding: 0 8px; }
+.gb-pause svg { width: 15px; height: 15px; }
+.guidebar.paused .gb-eq i { animation-play-state: paused; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+html { touch-action: manipulation; }
+.hero .info-slot { width: 34px; height: 34px; flex: none; }
+.p-home { position: relative; }
+.hero-info { position: absolute; z-index: 4; top: calc(var(--sat) + 10px); right: 12px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.38); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: riseIn 1s var(--out) both; animation-delay: calc(var(--enter, 0s) + 0.1s); }
+.hero-info svg { width: 20px; height: 20px; fill: #fff; }
+.hero-info::before { content: ''; position: absolute; inset: -5px; }
+/* Larger Text */
+.prose p { font-size: calc(17px * var(--ts, 1)); }
+.story p { font-size: calc(16px * var(--ts, 1)); }
+.story.mini p { font-size: calc(14.5px * var(--ts, 1)); }
+.bx-chapter p { font-size: calc(15.5px * var(--ts, 1)); }
+.bx-intro { font-size: calc(25px * min(var(--ts, 1), 1.2)); }
+.lede, .feature p { font-size: calc(15px * var(--ts, 1)); }
+.tl span { font-size: calc(16px * var(--ts, 1)); }
+.visit span { font-size: calc(14px * var(--ts, 1)); }
+
+.foot .fine-print { max-width: 34ch; color: var(--text-3); font-size: 11.5px; line-height: 1.5; }
+.count-note { margin: -6px 0 14px; font-size: 14px; }
+.row .ph.noclip { display: grid; place-items: center; background: var(--card-2); }
+.row .ph.noclip svg { width: 20px; height: 20px; fill: var(--text-3); }
