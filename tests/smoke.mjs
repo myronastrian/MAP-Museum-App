@@ -16,6 +16,12 @@ const check = async (hash, selector) => {
 };
 
 await check('', '.hero h1');
+await page.click('#shareApp');
+await page.waitForSelector('.share-sheet #shareText');
+const sms = await page.getAttribute('#shareText', 'href');
+if (!/^sms:&body=.*https?%3A%2F%2F/.test(sms)) errors.push(`bad text-a-friend link: ${sms}`);
+await page.click('.sheet-backdrop');
+console.log('ok share the app');
 await page.click('[data-tour] >> nth=0');
 await page.waitForSelector('.feed.is-tour .fd-slide img', { state: 'attached' });
 console.log('ok guided tour');

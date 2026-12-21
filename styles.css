@@ -1128,3 +1128,15 @@ html { touch-action: manipulation; }
 .wl-dots i.on { width: 20px; background: var(--gold); }
 .wl-skip { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 16px; color: var(--text-2); font-size: 15px; font-weight: 600; }
 .wl-skip[hidden] { display: none; }
+
+/* ---------- share the app ---------- */
+.hero-share { position: absolute; z-index: 4; top: calc(var(--sat) + 10px); right: 54px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.38); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: riseIn 1s var(--out) both; animation-delay: calc(var(--enter, 0s) + 0.15s); }
+.hero-share svg { width: 19px; height: 19px; fill: #fff; margin-top: -2px; }
+.hero-share::before { content: ''; position: absolute; inset: -5px; }
+.share-url { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin: 0 0 14px; border-radius: 14px; background: var(--card-2); color: var(--text-2); font-size: 14px; overflow: hidden; }
+.share-url svg { width: 18px; height: 18px; fill: var(--gold); flex: none; }
+.share-url span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.share-sheet a.pill { width: 100%; justify-content: center; height: 50px; font-size: 17px; }
+.share-sheet .pill svg { width: 19px; height: 19px; }
+.share-more { display: flex; gap: 10px; margin-top: 10px; }
+.share-more .pill { flex: 1; width: auto; height: 46px; }
