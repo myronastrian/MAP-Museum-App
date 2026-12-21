@@ -26,6 +26,8 @@ const I = {
   back: '<svg viewBox="0 0 12 21"><path d="M10 2 2 10.5 10 19"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.2 4.5c2 0 3.4 1.1 4.8 2.8 1.4-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 7.1C19.5 16.4 12 21 12 21z"/></svg>',
   share: '<svg viewBox="0 0 24 24"><path d="M12 2.5 7.5 7l1.4 1.4L11 6.3V15h2V6.3l2.1 2.1L16.5 7zM5 10v10.5A1.5 1.5 0 0 0 6.5 22h11a1.5 1.5 0 0 0 1.5-1.5V10h-4v2h2v8H7v-8h2v-2z"/></svg>',
+  sms: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.4 6.1-.2 1.4-.9 2.7-1.9 3.6 2.1 0 3.9-.8 5.2-1.9 1 .2 2.1.3 3.3.3 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.6-3.6a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM8.5 19.5a4 4 0 0 1-2.8-6.8l2.4-2.4a1 1 0 1 1 1.4 1.4l-2.4 2.4a2 2 0 0 0 2.8 2.8l2.4-2.4a1 1 0 1 1 1.4 1.4l-2.4 2.4a4 4 0 0 1-2.8 1.2zm6.4-5.4a1 1 0 0 1-.7-1.7l2.4-2.4a2 2 0 0 0-2.8-2.8l-2.4 2.4a1 1 0 1 1-1.4-1.4l2.4-2.4a4 4 0 0 1 5.6 5.6l-2.4 2.4a1 1 0 0 1-.7.3z"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>',
   shuffle: '<svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3 3.4-1.3-1.5L13.5 6H17zM3 6h4.5l9 10H17v-3l4 4-4 4v-3h-1.4l-9-10H3zm0 10h3.6l2-2.3 1.4 1.5L7.4 18H3z"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M11 3h2v10.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4 3.6 3.6zM4 19h16v2H4z"/></svg>',
@@ -732,6 +734,7 @@ async function pageHome(page) {
       </div>
     </div>
   </a>
+  <button class="hero-share" id="shareApp" aria-label="Share the app">${I.share}</button>
   <a class="info hero-info" href="#/about" aria-label="About the museum">${I.info}</a>
   <div class="ticker" aria-hidden="true"><div class="tk-track">${[0, 1].map(() => `<span>${[
     ['Guinness World Record', `${fmt(M.record)} statues`],
@@ -806,6 +809,7 @@ async function pageHome(page) {
   </div>`;
 
   if (heroSlides.length > 1) heroCarousel(page, heroSlides);
+  $('#shareApp', page).addEventListener('click', () => { haptic(); showShareAppSheet(); });
   $('#homeTheater', page)?.addEventListener('click', () => openTheater());
   $('#homeWander', page)?.addEventListener('click', () => openWander());
   $$('[data-tour]', page).forEach((b) => b.addEventListener('click', () => { haptic(); openTour(b.dataset.tour); }));
@@ -1279,6 +1283,7 @@ async function pageAbout(page) {
     </section>
 
     <section class="sec"><div class="list">
+      <button class="row" id="shareAppRow"><div class="grow"><div class="t">Share the app</div><div class="s">Text a friend a link to the museum</div></div>${I.chev}</button>
       ${!isStandalone ? `<button class="row" id="install"><div class="grow"><div class="t">Add to Home Screen</div><div class="s">Full screen, works offline</div></div>${I.chev}</button>` : ''}
       ${M.links.map((l) => `<a class="row" href="${l.url}" target="_blank" rel="noopener"><div class="grow"><div class="t">${esc(l.label)}</div><div class="s">${esc(l.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</div></div>${I.chev}</a>`).join('')}
     </div></section>
@@ -1286,6 +1291,7 @@ async function pageAbout(page) {
   </div>`;
   bindPress(page);
   $('#install', page)?.addEventListener('click', () => showInstallSheet(true));
+  $('#shareAppRow', page).addEventListener('click', showShareAppSheet);
 }
 function bindPress(page) {
   $$('[data-press]', page).forEach((b) => b.addEventListener('click', () => {
@@ -1495,6 +1501,34 @@ window.mapTrapTab = trapTab;
 
 /* ---------- install sheet ---------- */
 function closeSheet() { $$('.sheet, .sheet-backdrop').forEach((n) => n.remove()); }
+// "Share the app": text a friend the link (opens Messages with it typed in), or use the system share sheet / copy
+const SHARE_APP_TEXT = 'Check out the Pollack Advertising Museum app, home of the world’s largest collection of advertising statues:';
+const homeLink = () => appLink('');
+const smsHref = (body) => `sms:${isIOS ? '&' : '?'}body=${encodeURIComponent(body)}`;
+function showShareAppSheet() {
+  closeSheet();
+  const url = homeLink();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="sheet-backdrop"></div>
+    <div class="sheet share-sheet" role="dialog" aria-label="Share the app"><div class="grab"></div>
+      <h3>Share the museum</h3>
+      <p>Send friends a link. It opens right in their browser, and they can add it to their Home Screen too.</p>
+      <div class="share-url">${I.link}<span>${esc(url.replace(/^https?:\/\//, ''))}</span></div>
+      <a class="pill" id="shareText" href="${esc(smsHref(`${SHARE_APP_TEXT} ${url}`))}">${I.sms} Text a friend</a>
+      <div class="share-more">
+        ${navigator.share ? `<button class="pill ghost" id="shareMore">${I.share} More options</button>` : ''}
+        <button class="pill ghost" id="shareCopy">${I.link} Copy link</button>
+      </div>
+    </div>`);
+  $('.sheet-backdrop').onclick = closeSheet;
+  $('#shareText').addEventListener('click', () => { haptic(); setTimeout(closeSheet, 300); });
+  $('#shareMore')?.addEventListener('click', async () => {
+    try { await navigator.share({ title: 'Pollack Advertising Museum', text: SHARE_APP_TEXT, url }); closeSheet(); } catch {}
+  });
+  $('#shareCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); closeSheet(); } catch { toast(url, 4000); }
+  });
+}
 function showInstallSheet(force) {
   if (isStandalone) return;
   if (!force && (store.get('map.installDismissed', false) || !isIOS)) return;

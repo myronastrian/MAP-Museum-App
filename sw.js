@@ -1,5 +1,5 @@
 /* Pollack Advertising Museum service worker */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `map-shell-${VERSION}`;
 const DATA = 'map-data';
 const IMG = 'map-img';
