@@ -68,6 +68,23 @@ for (const scheme of ['light', 'dark']) {
   report.push(`[${scheme}] failed requests:\n  ` + [...failed].slice(0, 30).join('\n  '));
   await ctx.close();
 }
+// the desktop layout
+{
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  page.on('pageerror', (e) => report.push(`[desktop] pageerror ${e}`));
+  const views = [['home', '', 0], ['home-2', '', 1000], ['explore', '#/explore', 0], ['baranger', '#/baranger', 0], ['play', '#/play', 0], ['about', '#/about', 0]];
+  for (const [name, hash, y] of views) {
+    await page.goto(`${BASE}?nointro${hash}`, { waitUntil: 'networkidle' }).catch(() => {});
+    await page.waitForTimeout(1200);
+    await page.evaluate((y) => scrollTo(0, y), y);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}/desktop-${name}.png` });
+  }
+  await page.goto(`${BASE}?nointro#/baranger`, { waitUntil: 'networkidle' }).catch(() => {});
+  await page.click('.bx-card >> nth=5').catch(() => {});
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `${OUT}/desktop-piece.png` });
+}
 await browser.close();
 writeFileSync(`${OUT}/report.txt`, report.join('\n'));
 console.log(report.join('\n'));

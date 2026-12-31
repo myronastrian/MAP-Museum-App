@@ -38,6 +38,7 @@
 <link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://pollackmuseum.com">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="desktop.css" media="(min-width: 1100px)">
 <script>
   // play the launch intro once per session (skipped for reduced motion or ?nointro)
   (function () {
@@ -55,6 +56,7 @@
 <link rel="modulepreload" href="play.js">
 <link rel="modulepreload" href="stories.js">
 <link rel="modulepreload" href="guide.js">
+<link rel="modulepreload" href="desktop.js">
 </head>
 <body>
 <!--intro-->
@@ -78,12 +80,18 @@
   <main id="view"></main>
   <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
   <nav class="tabbar" aria-label="Main">
+    <a class="nav-brand d-only" href="#/" aria-label="Pollack Advertising Museum, home"></a>
     <span class="tab-lens" aria-hidden="true"></span>
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 3h7v9H4zm9 0h7v5h-7zM4 14h7v7H4zm9-4h7v11h-7z"/></svg><span>Today</span></a>
     <a href="#/explore" data-tab="explore"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm4.6 5.4-6.4 2.8-2.8 6.4 6.4-2.8zM12 10.6a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z"/></svg><span>Explore</span></a>
     <a href="#/baranger" data-tab="baranger"><svg viewBox="0 0 24 24"><path d="M7 3h10l4 5.5L12 21 3 8.5zm1.1 2L5.9 8h3.3l1.4-3zm5.3 0 1.4 3h3.3l-2.2-3zm-2.4.4L9.6 8h4.8zM5.8 10l5 6.9L9.2 10zm5.4 0 .8 6.5.8-6.5zm3.6 0-1.6 6.9 5-6.9z"/></svg><span>Baranger</span></a>
     <a href="#/play" data-tab="play"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6zm9 2.2-1.2 2.5-2.7.3 2 1.9-.5 2.7 2.4-1.3 2.4 1.3-.5-2.7 2-1.9-2.7-.3z"/></svg><span>Play</span></a>
     <a href="#/saved" data-tab="saved"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.2 4.5c2 0 3.4 1.1 4.8 2.8 1.4-1.7 2.8-2.8 4.8-2.8 3.6 0 5.8 3.5 4.5 7.1C19.5 16.4 12 21 12 21z"/></svg><span>Saved</span></a>
+    <a class="d-only" href="#/about" data-tab="about"><span>About</span></a>
+    <div class="nav-tools d-only">
+      <button class="nav-search" id="navSearch" aria-label="Search the collection"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Search the collection</span><kbd>/</kbd></button>
+      <button class="nav-share" id="navShare" aria-label="Share the app"><svg viewBox="0 0 24 24"><path d="M12 2.5 7.5 7l1.4 1.4L11 6.3V15h2V6.3l2.1 2.1L16.5 7zM5 10v10.5A1.5 1.5 0 0 0 6.5 22h11a1.5 1.5 0 0 0 1.5-1.5V10h-4v2h2v8H7v-8h2v-2z"/></svg></button>
+    </div>
   </nav>
 </div>
 <div id="lightbox" class="lightbox" hidden></div>

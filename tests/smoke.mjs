@@ -65,6 +65,27 @@ if (manifest.display !== 'standalone') errors.push('manifest display is not stan
 const sw = await page.request.get(BASE + 'sw.js');
 if (!sw.ok()) errors.push('sw.js missing');
 
+// desktop: top navigation, shelf arrows, keyboard search and the viewer's buttons
+const wide = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+wide.on('pageerror', (e) => errors.push(`desktop: ${e}`));
+await wide.goto(BASE + '?nointro');
+await wide.waitForSelector('.nav-brand .seal');
+await wide.click('.shelf-btn.next >> nth=0');
+await wide.waitForFunction(() => document.querySelector('.shelf').scrollLeft > 100);
+await wide.keyboard.press('/');
+await wide.waitForFunction(() => document.activeElement?.id === 'q');
+await wide.goto(BASE + '?nointro#/album/252');
+await wide.waitForSelector('.bx-card');
+await wide.click('.bx-card >> nth=0');
+await wide.waitForSelector('.p-piece .piece-head h1');
+await wide.click('#stage');
+await wide.click('.lightbox .side-btn:not([disabled]) >> nth=-1');
+await wide.keyboard.press('Escape');
+await wide.waitForFunction(() => document.querySelector('#lightbox').hidden);
+if (await wide.evaluate(() => document.documentElement.scrollWidth > innerWidth)) errors.push('desktop page scrolls sideways');
+if (await page.isVisible('.nav-tools')) errors.push('desktop navigation is showing on iPhone');
+console.log('ok desktop');
+
 await browser.close();
 if (errors.length) {
   console.error('Errors:\n' + errors.join('\n'));

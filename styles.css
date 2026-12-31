@@ -31,6 +31,9 @@
   color-scheme: dark;
 }
 
+/* parts that only exist in the desktop layout (desktop.css) */
+@media not all and (min-width: 1100px) { .d-only { display: none !important; } }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
 html, body { margin: 0; background: var(--bg); overflow-x: clip; max-width: 100%; }
 /* Nothing on a page may widen it: the app never scrolls sideways (only shelves inside it do). */
