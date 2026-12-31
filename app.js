@@ -104,7 +104,8 @@ const src = (p) => (!p ? '' : /^https?:/.test(p) ? p : base() + p);
 const museumImg = (f) => M.img + f;
 const pieceUrl = (im) => `${base()}picture.php?/${im.id}/category/${im.a}`;
 // a link into this app (what Share sends), without ?source=homescreen and other launch flags
-const appLink = (hash = location.hash) => `${location.origin}${location.pathname}${hash && hash !== '#' ? hash : ''}`;
+const appHome = location.hostname.endsWith('.github.io') ? M.app : location.origin + location.pathname;
+const appLink = (hash = location.hash) => `${appHome}${hash && hash !== '#' ? hash : ''}`;
 const pieceLink = (im) => appLink(`#/piece/${im.a}/${im.id}`);
 const coverOf = (a) => src(a?.cv || a?.th);
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

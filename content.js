@@ -1,6 +1,7 @@
 // Museum copy. Adapted from pollackmuseum.com; edit freely.
 window.MUSEUM = {
   site: 'https://pollackmuseum.com/',
+  app: 'https://pollackmuseum.vercel.app/', // where the app lives; Share links use it from the old GitHub Pages address
   img: 'https://pollackmuseum.com/img/',
   record: 8917,
   founder: 'Michael A. Pollack',

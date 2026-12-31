@@ -1,5 +1,8 @@
 name: Build and deploy
 
+# The app is hosted on Vercel, which deploys every push to main by itself (see vercel.json).
+# This workflow refreshes the collection catalog once a day and commits it when it changed, which makes
+# Vercel deploy. It also keeps the old GitHub Pages address working for people who installed the app from there.
 on:
   push:
     branches: [main]
@@ -8,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -21,47 +24,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Build collection catalog from pollackmuseum.com
-        id: catalog
-        continue-on-error: true
-        run: node scripts/build-catalog.mjs
+      - name: Refresh the collection catalog from pollackmuseum.com
+        if: github.event_name != 'push'
+        run: node scripts/refresh-catalog.mjs
 
-      - name: Fall back to the last published catalog if the museum site is unreachable
-        if: steps.catalog.outcome == 'failure'
-        run: |
-          rm -rf data
-          node -e "
-          const B='https://myronastrian.github.io/MAP-Museum-App/data/';const fs=require('fs');
-          (async()=>{fs.mkdirSync('data/albums',{recursive:true});
-          const get=async(p)=>{const r=await fetch(B+p);if(!r.ok)throw new Error(p+' '+r.status);fs.writeFileSync('data/'+p,Buffer.from(await r.arrayBuffer()));};
-          await get('tree.json');await get('search.json');
-          const t=JSON.parse(fs.readFileSync('data/tree.json'));const ids=Object.keys(t.albums).filter(i=>t.albums[i].i>0);
-          for(let k=0;k<ids.length;k+=20)await Promise.all(ids.slice(k,k+20).map(i=>get('albums/'+i+'.json')));
-          console.log('reused published catalog,',ids.length,'albums');})()"
-
-      - name: Stamp service worker version
-        run: |
-          sed -i -E "s/const VERSION = '[^']*'/const VERSION = '${GITHUB_SHA::7}-${{ github.run_number }}'/" sw.js
-          grep -q "${GITHUB_SHA::7}" sw.js || { echo "service worker version was not stamped"; exit 1; }
+      - name: Build
+        run: node scripts/build-site.mjs
 
       - name: Smoke test
         run: |
           npm install --no-save playwright@1
           npx playwright install --with-deps chromium
-          npx --yes serve -l 8080 . > /dev/null 2>&1 &
+          npx --yes serve -l 8080 dist > /dev/null 2>&1 &
           sleep 3
           node tests/smoke.mjs
 
-      - name: Remove build-only files
-        run: rm -rf node_modules tests scripts package.json package-lock.json README.md .github .gitignore
+      - name: Commit the catalog if it changed
+        if: github.event_name != 'push'
+        run: |
+          git add -A data
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Refresh the collection catalog"
+          git pull --rebase origin main
+          git push origin HEAD:main
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
 
   deploy:
     needs: build
