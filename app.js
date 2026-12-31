@@ -5,6 +5,7 @@ import { renderPlay } from './play.js';
 import { seal } from './brand.js';
 import { STORIES, TOURS, storyFor } from './stories.js';
 import { canSpeak, speak, stop as stopSpeech, speakingLabel, spokenDims } from './guide.js';
+import { wide, mouse, tap, arrow, shelfArrows, bindKeys } from './desktop.js';
 
 const M = window.MUSEUM;
 const $ = (s, el = document) => el.querySelector(s);
@@ -532,6 +533,8 @@ function moveLens(animate = true) {
   if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => tabbar.classList.remove('no-anim')));
 }
 addEventListener('resize', () => moveLens(false));
+document.fonts?.ready.then(() => moveLens(false));
+$('.nav-brand').innerHTML = `${seal({ id: 'nv', withRays: false })}<span>Pollack<em>Advertising Museum</em></span>`;
 // launch intro: let it play once, tap to skip
 const intro = $('#intro');
 let introDone = !intro || !document.documentElement.classList.contains('intro-on') || document.documentElement.classList.contains('splash');
@@ -586,7 +589,9 @@ async function route() {
   const tabChanged = !$(`.tabbar a.active[data-tab="${tab}"]`);
   if (tabChanged && view.firstChild) haptic();
   const setTab = (animate) => {
-    $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+    // on desktop About has its own link; on phones it lives under Today
+    const lit = wide.matches && (r.name === 'about' || r.name === 'story') ? 'about' : tab;
+    $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === lit));
     moveLens(animate);
   };
   scrollHandler = null;
@@ -611,6 +616,7 @@ async function route() {
     if (anim !== 'back') $$('.hero h1, .cover h1, .largetitle, .piece-head h1, .bx-title', page).forEach(splitWords);
     setTab(!vtOn && !!view.firstChild);
     view.replaceChildren(page);
+    shelfArrows(page);
     bindTopbar(page);
     wireImages(page);
     reveal(page, anim === 'back' || restore);
@@ -670,7 +676,7 @@ function bindTopbar(page) {
     requestAnimationFrame(() => {
       ticking = false;
       const y = Math.max(0, scrollY);
-      if (hero && y < innerHeight) hero.style.translate = `0 ${y * 0.35}px`;
+      if (hero && y < innerHeight && !wide.matches) hero.style.translate = `0 ${y * 0.35}px`;
       if (copy && y < innerHeight) copy.style.opacity = String(Math.max(0, 1 - y / (innerHeight * 0.45)));
     });
   };
@@ -786,7 +792,7 @@ async function pageHome(page) {
       <div class="shelf">${mascots.map((x) => `<a class="mascot-tile press" href="#/album/${x.id}">${ph(coverOf(tree.albums[x.id]), 'studio', '')}<div class="cap"><div class="k">${esc(prettyName(tree.albums[x.id].n))}</div><div class="t">${esc(x.st.mascot)}</div><div class="s">${esc(x.st.line)}</div></div></a>`).join('')}</div>
     </section>` : ''}
 
-    <section class="sec"><button class="fact press tilt" id="fact"><div class="k">Did you know</div><p></p><div class="more">Tap for another</div></button></section>
+    <section class="sec"><button class="fact press tilt" id="fact"><div class="k">Did you know</div><p></p><div class="more">${tap} for another</div></button></section>
 
     ${slots.length ? `<section class="sec">
       <div class="sechead"><div><h2>Slot machines</h2><div class="sub">Cast-iron one-armed bandits and trade stimulators</div></div><a href="#/album/${slotId}">See all</a></div>
@@ -1006,7 +1012,7 @@ async function pageAlbum(page, r) {
   <div class="pad">
     ${imgs?.length ? `<div class="tools">
       <button class="pill" id="viewall">${I.expand} View all</button>
-      <button class="pill ghost" id="offline" aria-label="${offlineAlbums[id] ? 'Saved offline. Tap to remove the offline copy' : 'Save offline'}">${offlineAlbums[id] ? `${I.check} Saved offline` : `${I.down} Save offline`}</button>
+      <button class="pill ghost" id="offline" aria-label="${offlineAlbums[id] ? `Saved offline. ${tap} to remove the offline copy` : 'Save offline'}">${offlineAlbums[id] ? `${I.check} Saved offline` : `${I.down} Save offline`}</button>
     </div>` : '<div style="height:18px"></div>'}
     ${story ? storyCard(story, title) : ''}
     ${kids.length ? `<div class="brands" style="padding-right:0">${kids.map((k) => `<a class="brand press" href="#/album/${k.id}">${ph(coverOf(k), 'studio')}<div class="cap"><div class="t">${esc(prettyName(k.n))}</div><div class="s">${fmt(k.t)}</div></div></a>`).join('')}</div>` : ''}
@@ -1035,7 +1041,7 @@ async function pageAlbum(page, r) {
       await saveAlbumOffline(id, imgs, (p) => { const s = $('.prog', off); if (s) s.textContent = Math.round(p * 100) + '%'; });
       off.innerHTML = `${I.check} Saved offline`;
       off.disabled = false;
-      toast(`${fmt(imgs.length)} pieces saved. Tap again to remove.`, 3000);
+      toast(`${fmt(imgs.length)} pieces saved. ${tap} again to remove.`, 3000);
     });
   }
 }
@@ -1104,6 +1110,8 @@ async function pagePiece(page, r) {
     ${isBara ? `<p class="prose" style="margin-top:20px"><span style="color:var(--text-2);font-size:15px;line-height:1.5">One of ${M.baranger.designsMade} animated window displays Baranger Studios of South Pasadena designed between 1937 and 1959 and rented to jewelers, never sold. Each ran on a small electric motor in a repeating loop.</span></p>` : ''}
     ${prevM || nextM ? `<nav class="mnav">${prevM ? `<a class="press" href="${pieceHref(prevM)}"><span>${I.back} ${esc(prevM.model)}</span><b>${esc(prevM.name)}</b></a>` : '<span></span>'}${nextM ? `<a class="press nx" href="${pieceHref(nextM)}"><span>${esc(nextM.model)} ${I.chev}</span><b>${esc(nextM.name)}</b></a>` : '<span></span>'}</nav>` : ''}
     ${prevP || nextP ? `<nav class="mnav" aria-label="More from ${esc(prettyName(brand?.n || ''))}">${prevP ? `<a class="press" href="${pieceHref(prevP)}"><span>${I.back} Previous</span><b>${esc(parseTitle(prevP.t).name)}</b></a>` : '<span></span>'}${nextP ? `<a class="press nx" href="${pieceHref(nextP)}"><span>${idx + 2} of ${fmt(imgs.length)} ${I.chev}</span><b>${esc(parseTitle(nextP.t).name)}</b></a>` : '<span></span>'}</nav>` : ''}
+  </div>
+  <div class="pad below">
     ${sameYear.length ? `<section class="sec"><div class="sechead"><h2>Also from ${year}</h2></div><div class="shelf">${sameYear.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     ${more.length ? `<section class="sec"><div class="sechead"><h2>More ${isBara ? 'motions' : `from ${esc(prettyName(brand?.n || ''))}`}</h2>${isBara ? '<a href="#/baranger">See all</a>' : `<a href="#/album/${aId}">See all</a>`}</div><div class="shelf">${more.map((x) => pieceCard(x, 'brand-tile')).join('')}</div></section>` : ''}
     <p class="foot"><a href="${esc(pieceUrl(im))}" target="_blank" rel="noopener">View on pollackmuseum.com</a></p>
@@ -1211,7 +1219,7 @@ async function pageSaved(page) {
   </div>`;
   const box = $('#savedBox', page);
   const paint = () => {
-    if (!saved.length) { box.innerHTML = emptyState('Nothing saved yet', 'Tap Save on any piece to keep it here, ready even without a connection.', I.heart); return; }
+    if (!saved.length) { box.innerHTML = emptyState('Nothing saved yet', `${tap} Save on any piece to keep it here, ready even without a connection.`, I.heart); return; }
     box.innerHTML = `<div class="saved-head"><p class="lede" style="margin:0">${fmt(saved.length)} ${saved.length === 1 ? 'piece' : 'pieces'}, ready offline</p>
       <div class="saved-tools"><div class="seg mini" role="group" aria-label="Sort">${[['recent', 'Recent'], ['az', 'A–Z']].map(([k, l]) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}" aria-pressed="${sort === k}">${l}</button>`).join('')}</div>
       <button class="edit-btn" id="editSaved">${editing ? 'Done' : 'Edit'}</button></div></div>
@@ -1266,26 +1274,26 @@ async function pageAbout(page) {
 
     <section class="sec"><div class="record">${ph(museumImg(R.photo), '', R.photoAlt)}<div class="b"><div class="kicker">${esc(R.title)}</div><div class="n">${fmt(M.record)}</div><p>${esc(R.body[0])}</p></div></div></section>
 
-    <section class="sec"><div class="sechead"><h2>${esc(H.title)}</h2></div>
+    <section class="sec about-l"><div class="sechead"><h2>${esc(H.title)}</h2></div>
       <div class="timeline">${M.timeline.map((t) => `<div class="tl"><b>${esc(t.when)}</b><span>${esc(t.what)}</span></div>`).join('')}</div>
     </section>
 
-    <section class="sec"><div class="sechead"><h2>Visiting</h2></div>
+    <section class="sec about-r"><div class="sechead"><h2>Visiting</h2></div>
       <div class="visit">
         <div>${I.pin}<p style="margin:0"><b>${esc(M.location)}</b><span>Inside the Michael A. Pollack Real Estate Investments offices</span></p></div>
         <div>${I.cal}<p style="margin:0"><b>By appointment</b><span>The museum is private. It opens for charity fundraisers and by appointment for collectors and groups.</span></p></div>
       </div>
     </section>
 
-    <section class="sec"><div class="sechead"><h2>Press</h2></div>
+    <section class="sec about-l"><div class="sechead"><h2>Press</h2></div>
       <div class="list">${M.press.map((p, i) => p.pages.length
         ? `<button class="row img" data-press="${i}">${ph(museumImg(p.pages[0]), 'th', `${p.title}, first page`)}<div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div>${I.chev}</button>`
         : `<div class="row img"><span class="ph th noclip" aria-hidden="true">${I.info}</span><div class="grow"><div class="t wrap">${esc(p.title)}</div><div class="s">${esc(p.pub)} · ${esc(p.date)}</div></div></div>`).join('')}</div>
     </section>
 
-    <section class="sec"><div class="list">
+    <section class="sec about-r"><div class="sechead d-only"><h2>Links</h2></div><div class="list">
       <button class="row" id="shareAppRow"><div class="grow"><div class="t">Share the app</div><div class="s">Text a friend a link to the museum</div></div>${I.chev}</button>
-      ${!isStandalone ? `<button class="row" id="install"><div class="grow"><div class="t">Add to Home Screen</div><div class="s">Full screen, works offline</div></div>${I.chev}</button>` : ''}
+      ${!isStandalone ? `<button class="row" id="install"><div class="grow"><div class="t">${mouse ? 'Install the app' : 'Add to Home Screen'}</div><div class="s">${mouse ? 'Its own window, works offline' : 'Full screen, works offline'}</div></div>${I.chev}</button>` : ''}
       ${M.links.map((l) => `<a class="row" href="${l.url}" target="_blank" rel="noopener"><div class="grow"><div class="t">${esc(l.label)}</div><div class="s">${esc(l.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</div></div>${I.chev}</a>`).join('')}
     </div></section>
     ${footer()}
@@ -1317,7 +1325,9 @@ function openLightbox(items, idx = 0) {
   el.innerHTML = `
     <div class="lb-top"><button class="lb-btn" data-act="close" aria-label="Close">${I.close}</button><span class="lb-count"></span><span style="width:38px"></span></div>
     <div class="lb-track">${items.map((_, i) => `<div class="lb-slide" data-i="${i}"><img alt="" draggable="false"><div class="spinner"></div></div>`).join('')}</div>
-    <div class="lb-bottom"><div class="lb-title"></div><div class="lb-sub"></div><div class="lb-actions"></div></div>`;
+    <div class="lb-bottom"><div class="lb-title"></div><div class="lb-sub"></div><div class="lb-actions"></div></div>
+    ${items.length > 1 ? arrow('side-btn prev d-only', 'Previous photo') + arrow('side-btn next d-only', 'Next photo') : ''}`;
+  $$('.side-btn', el).forEach((b) => b.addEventListener('click', () => stepLightbox(b.classList.contains('next') ? 1 : -1)));
   document.body.classList.add('locked');
   history.pushState({ lb: true }, '', location.href);
   const track = $('.lb-track', el);
@@ -1342,6 +1352,7 @@ function openLightbox(items, idx = 0) {
   bindGestures(track);
   $('[data-act="close"]', el)?.focus({ preventScroll: true });
 }
+function stepLightbox(d) { resetZoom(); $('.lb-track', lb.el).scrollBy({ left: d * innerWidth, behavior: reduceMotion ? 'auto' : 'smooth' }); }
 function loadSlide(i) {
   const slide = $(`.lb-slide[data-i="${i}"]`, lb.el);
   const im = lb.items[i];
@@ -1362,6 +1373,7 @@ function updateLightbox() {
   [lb.idx, lb.idx + 1, lb.idx - 1, lb.idx + 2].forEach(loadSlide);
   markSeen(im);
   const { name, dims, model, year, part } = parseTitle(im.t);
+  $$('.side-btn', lb.el).forEach((b) => { b.disabled = b.classList.contains('next') ? lb.idx >= lb.items.length - 1 : lb.idx === 0; });
   $('.lb-count', lb.el).textContent = lb.items.length > 1 ? `${lb.idx + 1} of ${fmt(lb.items.length)}` : '';
   $('.lb-title', lb.el).textContent = name;
   const brand = im.a && tree.albums[im.a] ? prettyName(brandOf(im.a)?.n || '') : '';
@@ -1479,15 +1491,46 @@ function bindGestures(track) {
     }
     t0 = null; mode = null;
   });
-  track.addEventListener('dblclick', (e) => { if (Z.s > 1.01) resetZoom(); else { zoomAt(e.clientX, e.clientY, 2.6); clampPan(); applyZoom(curImg(), true); } });
+  if (!mouse) { track.addEventListener('dblclick', (e) => { if (Z.s > 1.01) resetZoom(); else { zoomAt(e.clientX, e.clientY, 2.6); clampPan(); applyZoom(curImg(), true); } }); return; }
+  // mouse and trackpad: click to zoom, drag to move around, wheel or pinch to zoom in and out
+  let drag = null;
+  track.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    drag = { x: e.clientX, y: e.clientY, z: { ...Z }, moved: false };
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    if (drag.moved && drag.z.s > 1.01) { track.classList.add('dragging'); Z.x = drag.z.x + dx; Z.y = drag.z.y + dy; applyZoom(); }
+  });
+  const drop = (e) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    track.classList.remove('dragging');
+    if (e.type === 'pointercancel') return;
+    if (d.moved) { if (Z.s > 1.01) { clampPan(); applyZoom(curImg(), true); } return; }
+    if (Z.s > 1.01) resetZoom(); else { zoomAt(e.clientX, e.clientY, 2.4); clampPan(); applyZoom(curImg(), true); }
+  };
+  track.addEventListener('pointerup', drop);
+  track.addEventListener('pointercancel', drop);
+  track.addEventListener('wheel', (e) => {
+    // a sideways swipe on a trackpad still turns the page
+    if (!e.ctrlKey && Z.s <= 1.01 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    const s = Math.min(5, Math.max(1, Z.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022))));
+    if (s <= 1.01) { if (Z.s !== 1) resetZoom(); return; }
+    zoomAt(e.clientX, e.clientY, s); clampPan(); applyZoom();
+  }, { passive: false });
 }
 addEventListener('keydown', (e) => {
   if (!lb.open) return;
   const track = $('.lb-track', lb.el);
   if (e.key === 'Escape') history.back();
   if (e.key === 'Tab') trapTab(e, lb.el);
-  if (e.key === 'ArrowRight') track.scrollBy({ left: innerWidth, behavior: 'smooth' });
-  if (e.key === 'ArrowLeft') track.scrollBy({ left: -innerWidth, behavior: 'smooth' });
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(e.key === 'ArrowRight' ? 1 : -1); }
 });
 addEventListener('resize', () => { if (lb.open) $('.lb-track', lb.el).scrollLeft = lb.idx * innerWidth; });
 
@@ -1518,6 +1561,7 @@ function showShareAppSheet() {
       <a class="pill" id="shareText" href="${esc(smsHref(`${SHARE_APP_TEXT} ${url}`))}">${I.sms} Text a friend</a>
       <div class="share-more">
         ${navigator.share ? `<button class="pill ghost" id="shareMore">${I.share} More options</button>` : ''}
+        ${mouse ? `<a class="pill ghost" id="shareMail" href="mailto:?subject=${encodeURIComponent('Pollack Advertising Museum')}&body=${encodeURIComponent(`${SHARE_APP_TEXT} ${url}`)}">Email</a>` : ''}
         <button class="pill ghost" id="shareCopy">${I.link} Copy link</button>
       </div>
     </div>`);
@@ -1530,17 +1574,21 @@ function showShareAppSheet() {
     try { await navigator.clipboard.writeText(url); toast('Link copied'); closeSheet(); } catch { toast(url, 4000); }
   });
 }
+// Chrome and Edge can install the app straight from a button
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
 function showInstallSheet(force) {
   if (isStandalone) return;
+  if (force && installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
   if (!force && (store.get('map.installDismissed', false) || !isIOS)) return;
   closeSheet();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="sheet-backdrop"></div>
     <div class="sheet" role="dialog" aria-label="Add to Home Screen"><div class="grab"></div>
-      <h3>Put the museum on your Home Screen</h3>
-      <p>It opens full screen like an app and works offline.</p>
+      <h3>${mouse ? 'Keep the museum on your computer' : 'Put the museum on your Home Screen'}</h3>
+      <p>It opens ${mouse ? 'in its own window' : 'full screen'} like an app and works offline.</p>
       ${isIOS ? `<ol><li><span class="n">1</span><span>Tap ${I.share} <b>Share</b> in Safari</span></li><li><span class="n">2</span><span>Choose <b>Add to Home Screen</b> ${I.plusbox}</span></li><li><span class="n">3</span><span>Tap <b>Add</b></span></li></ol>`
-      : '<ol><li><span class="n">1</span><span>Open your browser menu</span></li><li><span class="n">2</span><span>Choose <b>Install app</b></span></li></ol>'}
+      : `<ol><li><span class="n">1</span><span>${mouse ? 'In Safari, open the <b>File</b> menu. In Chrome or Edge, open the browser menu' : 'Open your browser menu'}</span></li><li><span class="n">2</span><span>Choose <b>${mouse ? 'Add to Dock</b> or <b>Install' : 'Install app'}</b></span></li></ol>`}
       <button class="pill" id="sheetOk">Got it</button>
     </div>`);
   const dismiss = () => { store.set('map.installDismissed', true); closeSheet(); };
@@ -1562,10 +1610,22 @@ if ('serviceWorker' in navigator) {
       shown = true;
       const reloadWhenHidden = () => { if (document.hidden) location.reload(); };
       document.addEventListener('visibilitychange', reloadWhenHidden);
-      toast('A new version is ready. Tap to refresh.', 6000, () => location.reload());
+      toast(`A new version is ready. ${tap} to refresh.`, 6000, () => location.reload());
     });
   });
 }
+
+function goSearch() {
+  const focus = () => { const q = $('#q'); if (q) { q.focus(); q.select(); } };
+  if (current.name === 'explore' && $('#q')) { scrollTo({ top: 0 }); focus(); return; }
+  location.hash = '#/explore';
+  let n = 0;
+  const wait = setInterval(() => { if ($('.p-explore #q', view) || ++n > 60) { clearInterval(wait); focus(); } }, 50);
+}
+$('#navSearch').addEventListener('click', goSearch);
+$('#navShare').addEventListener('click', showShareAppSheet);
+wide.addEventListener('change', () => { $$('[style*="translate"]', view).forEach((el) => { el.style.translate = ''; }); moveLens(false); });
+bindKeys({ search: goSearch, busy: () => lb.open || feedOpen(), closeDialog: () => $('.sheet-backdrop')?.click() });
 
 route();
 const visits = store.get('map.visits', 0) + 1;
@@ -1578,7 +1638,7 @@ function showWelcome() {
   if (store.get('map.welcomed', false) || lb.open || feedOpen()) return;
   const cards = [
     { k: 'Welcome', t: 'The world’s largest collection of advertising statues', b: `${fmt(M.record)} mascots, signs and displays, plus more than 140 of the ${M.baranger.designsMade} animated Baranger window displays ever made. Today has something new every day.`, icon: I.trophy },
-    { k: 'Listen', t: 'Put on headphones', b: 'Guided tours talk you through the collection and move on by themselves. Tap Listen on any piece to hear its story.', icon: I.headphones },
+    { k: 'Listen', t: 'Put on headphones', b: `Guided tours talk you through the collection and move on by themselves. ${tap} Listen on any piece to hear its story.`, icon: I.headphones },
     { k: 'Collect', t: 'Every piece you open gets a stamp', b: 'Save favorites, earn badges in your passport and test yourself in Play.', icon: I.star },
   ];
   if (!isStandalone && isIOS) cards.push({ k: 'Tip', t: 'Keep it on your Home Screen', b: 'In Safari, tap Share, then Add to Home Screen. It opens full screen and works offline.', icon: I.plusbox });

@@ -18,6 +18,7 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 - **Saved**: favorites, albums saved for offline, and your passport summary.
 - **About**: welcome letter, the Guinness record, a timeline, visiting info and press.
 - **Studio look**: a launch intro built on the MAP seal (sunburst, gold ring, monogram) that hands off seamlessly from the iOS splash screen, a floating glass tab bar with a gliding gold lens, gold-foil display type, a cycling cinematic hero, a marquee ticker, scroll reveals, press-tilt cards, film grain and light haptics on iPhone.
+- **Desktop version**: at 1100px and wider the app becomes a full website, with top navigation, wide layouts, side-by-side object pages, arrows on every shelf, click, drag and scroll-wheel zoom, and keyboard shortcuts (`/` to search, arrow keys to move between pieces, 1–4 in the games, Esc to close).
 - Always-dark "museum after dark" design so the studio photographs glow, iOS-native bars, safe areas, splash screens and icon; works offline.
 
 ## How it works
@@ -36,6 +37,8 @@ No framework and nothing to compile: plain HTML, CSS and ES modules, so it loads
 | `guide.js` | The audio guide (reads text aloud with the device's voices) |
 | `play.js` | The Play tab: games and the passport |
 | `styles.css` | All styling, light and dark |
+| `desktop.css` | The desktop layout. Only loaded at 1100px and wider, so it can't affect phones |
+| `desktop.js` | Shelf arrows, hover effects and keyboard shortcuts |
 | `sw.js` | Service worker (offline + image cache) |
 | `manifest.webmanifest` | Install metadata |
 | `scripts/build-brand.mjs` | Writes the intro into `index.html`; with `--images` re-renders the splash screens |

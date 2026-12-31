@@ -1,5 +1,6 @@
 /* Full-screen vertical feeds: the Baranger Theater, Wander the Museum and guided tours */
 import { canSpeak, speak, stop as stopSpeech } from './guide.js';
+import { mouse, arrow } from './desktop.js';
 
 let F = null; // the open feed
 
@@ -46,7 +47,8 @@ export function openFeed(opts, ctx) {
     ${theater ? '<div class="fd-progress"><i></i></div>' : ''}
     <div class="fd-track"></div>
     ${opts.tour ? '<div class="fd-progress tour"><i></i></div>' : ''}
-    <div class="fd-hint">${theater ? 'Swipe up for the next motion' : opts.tour ? (narrates ? 'Listening? Sit back, the tour moves on its own' : 'Swipe up for the next stop') : 'Swipe up to wander'}</div>`;
+    <div class="fd-hint">${opts.tour && narrates ? 'Listening? Sit back, the tour moves on its own' : `${mouse ? 'Scroll or press ↓' : 'Swipe up'} ${theater ? 'for the next motion' : opts.tour ? 'for the next stop' : 'to wander'}`}</div>
+    <div class="feed-nav d-only">${arrow('side-btn up', 'Previous')}${arrow('side-btn down', 'Next')}</div>`;
   document.body.appendChild(el);
   document.body.classList.add('locked');
   history.pushState({ feed: true }, '', location.href);
@@ -120,6 +122,7 @@ export function openFeed(opts, ctx) {
     track.querySelector(`.fd-slide[data-i="${i}"]`)?.classList.add('live');
     ctx.markSeen(f.items[i]);
     if (i > 0) el.classList.add('moved');
+    el.querySelector('.feed-nav .up').disabled = i === 0;
     schedule();
     const tp = el.querySelector('.fd-progress.tour i');
     if (tp) tp.style.transform = `scaleX(${(i + 1) / f.items.length})`;
@@ -168,6 +171,9 @@ export function openFeed(opts, ctx) {
     if (theater) setTimeout(() => el.classList.add('open'), 350); else el.classList.add('open');
   });
 
+  el.querySelector('.feed-nav .up').addEventListener('click', () => go(f.idx - 1));
+  el.querySelector('.feed-nav .down').addEventListener('click', () => go(f.idx + 1));
+
   // taps: single toggles autoplay/chrome, double saves with a heart burst
   let lastTap = 0, tapTimer = null;
   track.addEventListener('click', (e) => {
@@ -181,7 +187,7 @@ export function openFeed(opts, ctx) {
       return;
     }
     lastTap = now;
-    tapTimer = setTimeout(() => { if (theater) setAuto(!f.auto); else el.classList.toggle('chrome-off'); }, 300);
+    tapTimer = setTimeout(() => { if (theater) setAuto(!f.auto); else if (!mouse) el.classList.toggle('chrome-off'); }, 300);
   });
   track.addEventListener('touchstart', () => { if (f.auto) setAuto(false, true); }, { passive: true });
 
@@ -225,8 +231,8 @@ export function openFeed(opts, ctx) {
     else if (act === 'info' && im) { const h = ctx.pieceHref(im); history.back(); setTimeout(() => { if (location.hash !== h) location.hash = h; }, 80); }
   });
   el.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(f.idx + 1); }
-    if (e.key === 'ArrowUp') { e.preventDefault(); go(f.idx - 1); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest('button'))) { e.preventDefault(); go(f.idx + 1); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); go(f.idx - 1); }
     if (e.key === 'Escape') history.back();
     if (e.key === 'Tab') window.mapTrapTab?.(e, el);
   });

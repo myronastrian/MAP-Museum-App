@@ -1,4 +1,5 @@
 /* Play: Baranger Theater, Wander, quizzes and your museum passport */
+import { mouse } from './desktop.js';
 
 const ROUNDS = 10;
 
@@ -37,7 +38,7 @@ async function hub(page, ctx) {
       <div class="tc-copy">
         <div class="kicker">Now playing</div>
         <div class="tc-title">The Baranger Theater</div>
-        <p>All ${motions.length || 146} motions, one after another, in a little velvet theater. Sit back or swipe.</p>
+        <p>All ${motions.length || 146} motions, one after another, in a little velvet theater. Sit back${mouse ? ' and enjoy the show' : ' or swipe'}.</p>
         <span class="pill">${PLAYI} Raise the curtain</span>
       </div>
     </button>
@@ -181,7 +182,7 @@ async function quiz(page, ctx, game) {
         <div class="q-round">Round ${i + 1} of ${ROUNDS}</div>
       </div>
       <p class="q-q">${esc(game.question)}</p>
-      <div class="q-opts ${rd.options.every((o) => o.length <= 5) ? 'short' : ''}">${rd.options.map((o, k) => `<button class="q-opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>
+      <div class="q-opts ${rd.options.every((o) => o.length <= 5) ? 'short' : ''}">${rd.options.map((o, k) => `<button class="q-opt" data-k="${k}" data-key="${k + 1}">${esc(o)}</button>`).join('')}</div>
       <div class="q-reveal" id="reveal" hidden></div>`;
     board.querySelectorAll('.q-opt').forEach((b) => b.addEventListener('click', () => answer(Number(b.dataset.k)), { once: true }));
     next = i + 1 < ROUNDS ? fetchRound().catch(() => null) : null;
