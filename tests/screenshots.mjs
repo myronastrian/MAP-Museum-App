@@ -3,7 +3,7 @@ import { chromium, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const BASE = process.env.APP_URL || 'https://myronastrian.github.io/MAP-Museum-App/';
+const BASE = process.env.APP_URL || 'https://pollackmuseum.vercel.app/';
 const OUT = process.env.OUT || 'shots';
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
