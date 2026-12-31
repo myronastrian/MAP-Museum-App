@@ -23,11 +23,12 @@ jobs:
           npm install --no-save playwright@1
           npx playwright install --with-deps chromium
           OUT=/tmp/shots node tests/screenshots.mjs
-          mkdir -p /tmp/shots/data && curl -s https://myronastrian.github.io/MAP-Museum-App/data/tree.json -o /tmp/shots/data/tree.json && curl -s https://myronastrian.github.io/MAP-Museum-App/data/albums/252.json -o /tmp/shots/data/252.json
+          mkdir -p /tmp/shots/data && cp data/tree.json /tmp/shots/data/ && cp data/albums/252.json /tmp/shots/data/252.json
       - name: Publish to screenshots branch
         run: |
           cd /tmp/shots
           git init -q -b screenshots
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json # not an app branch, so Vercel should skip it
           git add -A
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Live screenshots ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots

@@ -22,7 +22,7 @@ An installable web app for the [Pollack Advertising Museum](https://pollackmuseu
 
 ## How it works
 
-No framework and no build step: plain HTML, CSS and ES modules, so it loads fast and is easy to host anywhere.
+No framework and nothing to compile: plain HTML, CSS and ES modules, so it loads fast and is easy to host anywhere.
 
 | File | What it is |
 | --- | --- |
@@ -40,8 +40,11 @@ No framework and no build step: plain HTML, CSS and ES modules, so it loads fast
 | `manifest.webmanifest` | Install metadata |
 | `scripts/build-brand.mjs` | Writes the intro into `index.html`; with `--images` re-renders the splash screens |
 | `scripts/build-catalog.mjs` | Pulls the full collection from the museum's Piwigo gallery API into `data/` |
+| `scripts/refresh-catalog.mjs` | Runs the catalog build and keeps the committed copy unless something really changed |
+| `scripts/build-site.mjs` | Copies the app into `dist/` and stamps the service worker version |
+| `vercel.json` | Vercel build settings |
 
-The collection catalog (`data/`) is generated at deploy time, not committed. GitHub Actions rebuilds it on every push and once a day, so new photos added to pollackmuseum.com/photos show up in the app automatically. Photos themselves are loaded from pollackmuseum.com.
+The collection catalog (`data/`) is committed. GitHub Actions rebuilds it once a day and commits it when it changed, so new photos added to pollackmuseum.com/photos show up in the app automatically. Photos themselves are loaded from pollackmuseum.com.
 
 ## Develop
 
@@ -53,6 +56,8 @@ npm test          # smoke test on an emulated iPhone (needs `npm i` + `npx playw
 
 ## Deploy
 
-Pushing to `main` builds and deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+The app is hosted on Vercel at **https://pollackmuseum.vercel.app**. Pushing to `main` deploys it, and every branch gets its own preview link.
+
+The old address, https://myronastrian.github.io/MAP-Museum-App/, is still published by `.github/workflows/deploy.yml` so copies installed from there keep working and updating.
 
 To move the app onto pollackmuseum.com later, copy the deployed files into a folder on that site (for example `/app/`). Everything uses relative paths, so it works from any folder.
