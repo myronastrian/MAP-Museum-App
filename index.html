@@ -3,6 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  // The app moved to Vercel. Browser visitors to the old GitHub Pages address go to the new one. Copies on a Home Screen,
+  // and browsers holding saved pieces, stay put: storage belongs to the address, so moving them would lose what they saved.
+  (function () {
+    if (location.hostname !== 'myronastrian.github.io' || navigator.standalone || matchMedia('(display-mode: standalone)').matches || !navigator.onLine) return;
+    try {
+      if ((localStorage.getItem('map.saved') || '[]') !== '[]' || (localStorage.getItem('map.offline') || '{}') !== '{}') return;
+    } catch (e) {}
+    location.replace('https://pollackmuseum.vercel.app/' + location.hash);
+  })();
+</script>
 <title>Pollack Advertising Museum</title>
 <meta name="description" content="Explore the Guinness World Record collection of three-dimensional advertising at the Pollack Advertising Museum in Mesa, Arizona.">
 <meta name="theme-color" content="#000000">
